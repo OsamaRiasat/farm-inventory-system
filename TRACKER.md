@@ -64,6 +64,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T05 | Normal | deployed | s-batch1 | 2026-11-28 08:21 | 7b831ed | pass 11-28 08:21 | Admin: add users, edit users, set a new password | docs/plans/T05-admin-users.md | — |
 | T06 | Normal | deployed | s-batch1 | 2026-11-28 08:21 | 61e8201 | pass 11-28 08:21 | Excel: formatted .xlsx, items grouped by category (merged rows) | docs/plans/T06-excel-xlsx.md | — |
 | T07 | High | deployed | s-t07-dr | 2026-11-28 08:52 | a6a18d5 | pass 11-28 08:40 | Daily Report slip (DR) + Current Assets items | docs/plans/T07-daily-report.md | — |
+| T08 | Normal | committed | s-t08-delete | 2026-12-03 06:36 | bc73f9c | — | Admin: delete items (one or many) — only never-used items | docs/plans/T08-delete-items.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -135,3 +136,8 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-11-28 08:40 · T07 · verify pass · by s-t07-dr · Playwright Chrome vs local build: F1 4th button + key 4, keyboard No.→date→counts→Remarks→Save, live eggs 750, same date refused, admin filter/detail/print; screenshots of form + print checked; 360px by touch
 - 2026-11-28 08:52 · T07 · worked → committed · by s-t07-dr · commit a6a18d5 · pushed to main
 - 2026-11-28 08:52 · T07 · committed → deployed · by s-t07-dr · Neon backup farm-inventory-backups/neon-before-t07-20261128.dump (pg_dump 18), migrate deploy 20261128000002_daily_report OK; Vercel prod Ready; live /api/slips/dr route present. Not yet clicked through signed in (live = client data)
+- 2026-12-03 06:29 · T08 · added as pending (Normal) · Admin: delete items (one or many) — only never-used items
+- 2026-12-03 06:29 · T08 · pending → working · by s-t08-delete
+- 2026-12-03 06:36 · T08 · working → worked · by s-t08-delete · 125 tests pass
+- 2026-12-03 06:36 · T08 · worked → committed · by s-t08-delete · commit bc73f9c · on branch t08-delete-items, not merged: main has another session's uncommitted en/ur.json edits
+- 2026-12-03 06:40 · T08 · note · by s-t08-delete · merged into main (dd35a80) after 5a229f7; full suite 124/125, farm-flow OGP test flaked once, passes alone
