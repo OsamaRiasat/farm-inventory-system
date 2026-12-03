@@ -92,8 +92,8 @@ export interface SIS extends SlipBase {
 
 /**
  * Daily Report (T07): the farm's egg and tray counts for one date — one per farm per date (cancelled ones don't count).
- * Only the eggs left after hatching, market and discarded go into stock, as the one line
- * `{ itemId: <Eggs>, qty: eggsReceived − hatchingEggs − marketEggs − discardedEggs }` (no line when that is 0).
+ * Two lines into stock: `{ itemId: <Eggs>, qty: eggsReceived − hatchingEggs − marketEggs − discardedEggs }` and
+ * `{ itemId: <Hatching Eggs>, qty: hatchingEggs }` (no line when its qty is 0).
  * Trays and boxes are recorded only; they never change stock. All counts are whole numbers ≥ 0.
  */
 export interface DR extends SlipBase {
@@ -105,7 +105,7 @@ export interface DR extends SlipBase {
   gattaTray: number;
   plasticTray: number;
   eggsBox: number;
-  /** Eggs added to stock (derived by the server, never typed). No bags: `never` keeps `line.bags` readable on any slip. */
+  /** Eggs and Hatching Eggs added to stock (derived by the server, never typed). No bags: `never` keeps `line.bags` readable on any slip. */
   lines: { itemId: string; qty: number; bags?: never }[];
   remarks?: string;
 }

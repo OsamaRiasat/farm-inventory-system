@@ -96,6 +96,10 @@ Update this file at the end of each work session: what's done, what's next, deci
   - Items: migration `20261128000002_daily_report` (enum value, columns, Eggs / Plastic Tray / Eggs Box in "Current Assets" only if the name isn't there; Gatta Tray reused). Seed `items.json` → 1,950 items. Demo seeds Daily Reports at every layer / breeder farm with a separate PRNG.
   - Tests: +5 rules, `e2e/daily-report.spec.ts` (4), +1 phone. Full suite 121; the only failure in the full run was the existing T01 item-request test, which passes alone (load flake).
 
+- 2026-12-03 — **Daily Report: Hatching Eggs into stock** (developer: "we need to store hatching eggs as well")
+  - New item "Hatching Eggs / ہیچنگ انڈے" (Current Assets, QTY, seed No. 1974; migration `20261203000000_hatching_eggs_item` inserts it on live only if the name isn't there). `saveDR` adds a second line + movement: Hatching Eggs in = Hatching (none at 0). Eggs formula unchanged. Form shows live "Hatching Eggs added to stock"; `DrBody` / print show it. Cancel reverses both. Earlier reports not back-filled.
+  - Tests updated (rules: two movements, hatching-only report, cancel, item once + migration re-run 0; screen: live box, stock, detail row). 121 green.
+
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
 - [ ] Item requests: show the farm its rejected requests + the Admin's note (now only the audit log has it)

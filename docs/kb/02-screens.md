@@ -89,6 +89,7 @@ Header C4 like every slip: **No.** `DR-` + paper number (required), Farm, Posted
 | Total Eggs Received | C2, whole number, "Nos" | Yes | ≥ 0 |
 | Hatching Eggs, Market Eggs, Discarded Eggs | C2, whole number | No (blank = 0) | ≥ 0; together ≤ Total |
 | **Eggs added to stock** | Live, read-only: Total − Hatching − Market − Discarded | — | Red with the rule's message when the three are more than Total |
+| **Hatching Eggs added to stock** | Live, read-only: = Hatching Eggs (own item) | — | Hidden while the box is red |
 | Current Assets: Gatta Tray, Plastic Tray, Eggs Box | C2, whole number | No (blank = 0) | Recorded only — never stock |
 | Remarks | Text, Urdu ok, ≤ 200 | No | |
 

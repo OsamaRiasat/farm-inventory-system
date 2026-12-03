@@ -45,6 +45,7 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
   }
   const toStock = page.locator("[data-to-stock]:visible");
   await expect(toStock).toContainText("750");
+  await expect(page.locator("[data-hatching-to-stock]:visible")).toContainText("8,000");
   expect(await focused(page)).toBe("remarks");
   await page.keyboard.type("شیڈ 2 کے انڈے");
   await page.keyboard.press("Enter");
@@ -52,6 +53,7 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
   await page.keyboard.press("Control+s");
   await expect(page.getByRole("status").filter({ hasText: "DR-0101 saved" })).toBeVisible();
   await expect.poll(() => stock(farmId, "eggs")).toBe(750);
+  expect(await stock(farmId, "hatching-eggs")).toBe(8000);
 
   // Same date again: refused in the browser with the server's words, nothing saved.
   await page.locator('input[name="paperNo"]:visible').fill("0102");
@@ -99,11 +101,12 @@ test("Admin: Daily Report in the type filter, detail shows every field + eggs to
     ["Market Eggs", "300"],
     ["Discarded Eggs", "20"],
     ["Eggs added to stock", "680"],
+    ["Hatching Eggs added to stock", "4,000"],
     ["Gatta Tray", "170"],
     ["Plastic Tray", "9"],
     ["Eggs Box", "12"],
   ]) {
-    await expect(body.locator("tr", { hasText: label })).toContainText(n);
+    await expect(body.locator("tr").filter({ has: page.getByText(label, { exact: true }) })).toContainText(n);
   }
   await expect(body).toContainText("Admin view test");
   await expect(page.getByRole("button", { name: /Correct/ })).toHaveCount(0);

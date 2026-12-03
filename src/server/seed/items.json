@@ -1948,5 +1948,6 @@
   {"id": "visitor-uper", "number": 1970, "name": "Visitor Uper", "nameUr": "", "aliases": [], "category": "Uniforms", "unit": "QTY", "isFeed": false},
   {"id": "eggs", "number": 1971, "name": "Eggs", "nameUr": "انڈے", "aliases": ["egg", "anday", "anda"], "category": "Current Assets", "unit": "QTY", "isFeed": false},
   {"id": "plastic-tray", "number": 1972, "name": "Plastic Tray", "nameUr": "پلاسٹک ٹرے", "aliases": ["plastic egg tray"], "category": "Current Assets", "unit": "QTY", "isFeed": false},
-  {"id": "eggs-box", "number": 1973, "name": "Eggs Box", "nameUr": "انڈوں کا ڈبہ", "aliases": ["egg box"], "category": "Current Assets", "unit": "QTY", "isFeed": false}
+  {"id": "eggs-box", "number": 1973, "name": "Eggs Box", "nameUr": "انڈوں کا ڈبہ", "aliases": ["egg box"], "category": "Current Assets", "unit": "QTY", "isFeed": false},
+  {"id": "hatching-eggs", "number": 1974, "name": "Hatching Eggs", "nameUr": "ہیچنگ انڈے", "aliases": ["hatching egg", "hatching anday"], "category": "Current Assets", "unit": "QTY", "isFeed": false}
 ]

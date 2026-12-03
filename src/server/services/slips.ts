@@ -137,18 +137,20 @@ export function saveSIS(input: unknown, opts: SaveOpts = {}): Promise<SIS> {
   });
 }
 
-/** The stock item a Daily Report's eggs go into (category "Current Assets"; found by name, any case). */
+/** The stock items a Daily Report's eggs go into (category "Current Assets"; found by name, any case). */
 export const EGGS_ITEM_NAME = "Eggs";
+export const HATCHING_EGGS_ITEM_NAME = "Hatching Eggs";
 
-async function eggsItemId(tx: Tx) {
-  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Item" WHERE lower(btrim(name)) = lower(${EGGS_ITEM_NAME}) LIMIT 1`;
-  if (!rows[0]) throw new Error(`Item "${EGGS_ITEM_NAME}" is missing — run the T07 migration or the seed`);
+async function itemIdByName(tx: Tx, name: string) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Item" WHERE lower(btrim(name)) = lower(${name}) LIMIT 1`;
+  if (!rows[0]) throw new Error(`Item "${name}" is missing — run the migrations or the seed`);
   return rows[0].id;
 }
 
 /**
- * T07 Daily Report: one per farm per date (cancelled ones don't count). Only one stock movement:
- * Eggs in = Total − Hatching − Market − Discarded (none when 0). Trays and boxes are recorded only.
+ * T07 Daily Report: one per farm per date (cancelled ones don't count). Two stock movements at most:
+ * Eggs in = Total − Hatching − Market − Discarded, and Hatching Eggs in = Hatching (none when 0).
+ * Trays and boxes are recorded only.
  */
 export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
   return withFarmLock([farmIdOf(input)], async (tx) => {
@@ -176,7 +178,10 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
       gattaTray: v.gattaTray,
       plasticTray: v.plasticTray,
       eggsBox: v.eggsBox,
-      lines: eggs > 0 ? [{ itemId: await eggsItemId(tx), qty: eggs }] : [],
+      lines: [
+        ...(eggs > 0 ? [{ itemId: await itemIdByName(tx, EGGS_ITEM_NAME), qty: eggs }] : []),
+        ...(v.hatchingEggs > 0 ? [{ itemId: await itemIdByName(tx, HATCHING_EGGS_ITEM_NAME), qty: v.hatchingEggs }] : []),
+      ],
       remarks: v.remarks || undefined,
     };
     return (await commitSlip(tx, slip, v.idempotencyKey, opts)) as DR;

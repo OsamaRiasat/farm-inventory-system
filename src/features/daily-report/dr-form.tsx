@@ -96,6 +96,14 @@ function DrFields() {
           <span className={clsx("num text-xl font-semibold", over ? "text-danger" : "text-primary")}>
             {fmtQty(Math.max(toStock, 0))} <Bi id="dr.nos" inline />
           </span>
+          {!over && (
+            <span data-hatching-to-stock className="flex w-full items-baseline justify-between gap-2 border-t border-primary/30 pt-2">
+              <Bi id="dr.hatchingToStock" className="font-semibold" />
+              <span className="num text-xl font-semibold text-primary">
+                {fmtQty(n("hatchingEggs"))} <Bi id="dr.nos" inline />
+              </span>
+            </span>
+          )}
           {over && (
             <span className="w-full text-sm font-medium text-danger">
               <Bi

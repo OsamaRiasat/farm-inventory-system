@@ -315,6 +315,7 @@ function DrBody({ slip }: { slip: DR }) {
           {row("dr.marketEggs", slip.marketEggs)}
           {row("dr.discardedEggs", slip.discardedEggs)}
           {row("dr.toStock", toStock, true)}
+          {row("dr.hatchingToStock", slip.hatchingEggs, true)}
         </tbody>
       </table>
       <table className="mt-3">

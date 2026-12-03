@@ -21,8 +21,8 @@ const count = z.number({ error: "err.required" }).int("err.drWhole").min(0, "err
 const countOr0 = count.default(0);
 
 /**
- * Eggs that go into stock: Total Eggs Received − Hatching − Market − Discarded. The only stock effect of a
- * Daily Report (trays and boxes are recorded, never stock). Never below 0 once the rules pass.
+ * Eggs that go into stock: Total Eggs Received − Hatching − Market − Discarded. Hatching Eggs go into stock too,
+ * as their own item; trays and boxes are recorded, never stock. Never below 0 once the rules pass.
  */
 export function eggsToStock(v: { eggsReceived: number; hatchingEggs: number; marketEggs: number; discardedEggs: number }) {
   return v.eggsReceived - v.hatchingEggs - v.marketEggs - v.discardedEggs;
