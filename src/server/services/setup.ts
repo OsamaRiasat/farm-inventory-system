@@ -1,5 +1,6 @@
 // Reference data (farms, items, suppliers, users) and A8 / A9 setup changes.
-// Nothing is deleted: farms, sheds and items are deactivated (only duplicate items were merged once, client #28). Every change is in the audit log.
+// History is never deleted: farms, sheds and used items are deactivated (only duplicate items were merged once, client #28).
+// An item nothing ever used can be deleted (T08). Every change is in the audit log.
 
 import { ApiError } from "@/lib/api/errors";
 import { createItemSearch } from "@/lib/item-search";
@@ -10,7 +11,8 @@ import { db, type Tx } from "../db";
 import { farmInclude, toFarm, toItem, toItemRequest, toUser } from "../mappers";
 import { passwordSchema, userSchema, type UserInput } from "@/features/admin/user-schema";
 import { hashPassword } from "../password";
-import { audit, getFarm, inTx, parse } from "../repo";
+import { audit, getFarm, inTx, parse, withFarmLock } from "../repo";
+import { EGGS_ITEM_NAME } from "./slips";
 
 export type FarmPatch = { id: string; name: string; type: Farm["type"]; active: boolean; by: string };
 export type ItemInput = Omit<Item, "id" | "number"> & { id?: string; by: string };
@@ -127,12 +129,60 @@ async function writeItem(tx: Tx, input: ItemInput): Promise<Item> {
     });
     return toItem(saved);
   }
+  // Two adds at once would take the same next Item No.: one at a time.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('item:number'))`;
   const max = await tx.item.aggregate({ _max: { number: true } });
   const saved = await tx.item.create({
     data: { id: `item-${crypto.randomUUID().slice(0, 8)}`, number: (max._max.number ?? 0) + 1, ...fields },
   });
   await audit(tx, { user: input.by, action: "setup", recordId: saved.id, recordNo: saved.name, new: `${saved.name} · ${saved.unit} · ${saved.category}` });
   return toItem(saved);
+}
+
+/** Items the code looks up by name (Daily Report stock lines): never deleted, even before first use. */
+const PROTECTED_ITEMS = [EGGS_ITEM_NAME, "Hatching Eggs"].map((n) => n.toLowerCase());
+
+/**
+ * Deletes items for good — only ones never used: no stock movement, slip line, SIS return line, stock
+ * count line or old Feed All row mentions them. Used items are kept (history is never deleted); the Admin
+ * turns those Off instead. Holds every farm's lock, so no slip can start using an item mid-delete.
+ */
+export async function deleteItems(input: { ids: unknown; by: string }): Promise<{ deleted: number; kept: string[] }> {
+  const ids = [...new Set(Array.isArray(input.ids) ? input.ids.filter((x): x is string => typeof x === "string") : [])];
+  if (!ids.length) throw new ApiError("err.required");
+  const farmIds = (await db().farm.findMany({ select: { id: true } })).map((f) => f.id);
+  const result = await withFarmLock(farmIds, async (tx) => {
+    const items = await tx.item.findMany({ where: { id: { in: ids } }, orderBy: { name: "asc" } });
+    const where = { itemId: { in: ids } };
+    const [moves, lines, returns, counts, feedRows] = await Promise.all([
+      tx.movement.findMany({ where, select: { itemId: true }, distinct: ["itemId"] }),
+      tx.slipLine.findMany({ where, select: { itemId: true }, distinct: ["itemId"] }),
+      tx.sisReturnLine.findMany({ where, select: { itemId: true }, distinct: ["itemId"] }),
+      tx.stockCountLine.findMany({ where, select: { itemId: true }, distinct: ["itemId"] }),
+      tx.$queryRaw<{ itemId: string }[]>`
+        SELECT DISTINCT r->>'feedItemId' AS "itemId"
+        FROM "Slip", jsonb_array_elements(CASE WHEN jsonb_typeof("shedRows") = 'array' THEN "shedRows" ELSE '[]'::jsonb END) r
+        WHERE r->>'feedItemId' = ANY(${ids})`,
+    ]);
+    const used = new Set([...moves, ...lines, ...returns, ...counts, ...feedRows].map((r) => r.itemId));
+    const gone = items.filter((i) => !used.has(i.id) && !PROTECTED_ITEMS.includes(i.name.toLowerCase()));
+    const kept = items.filter((i) => !gone.includes(i)).map((i) => i.name);
+    if (gone.length) {
+      const goneIds = gone.map((i) => i.id);
+      // An approved request keeps its record; it just no longer points at an item.
+      await tx.itemRequest.updateMany({ where: { itemId: { in: goneIds } }, data: { itemId: null } });
+      await tx.item.deleteMany({ where: { id: { in: goneIds } } });
+      for (const i of gone) {
+        await audit(tx, {
+          user: input.by, action: "delete_item", recordId: i.id, recordNo: i.name,
+          old: `${i.number} · ${i.name} · ${i.unit} · ${i.category}`,
+        });
+      }
+    }
+    return { deleted: gone.length, kept };
+  });
+  search = null;
+  return result;
 }
 
 // ── item requests (client #30) ──

@@ -235,6 +235,7 @@ export interface AuditEntry {
     | "approve_item"
     | "reject_item"
     | "setup"
+    | "delete_item"
     | "add_user"
     | "edit_user"
     | "set_password"

@@ -55,7 +55,7 @@ Possible 3rd role (not decided): view-only for Head Office / Purchase → reuses
 5. Every slip has farm, paper No., date, time, posted-on stamp, system number, preparedBy.
 5a. **Slip date** (arrival / dispatch / issue) is today by default and can be changed: **never after today** ("Date can't be after today"); **any earlier date is allowed**, previous months included (client issue #18, 6 Nov 2026). A new slip starts on the date of the last slip saved in that browser tab (client #27 — posting a batch of old slips), with an amber "Not today's date" when it isn't today; sign out or a new tab starts at today. The stock check is against today's stock, whatever the date.
 6. **Unit comes from the item** and cannot be changed on a line.
-7. **Nothing is deleted.** Corrections point to the original; cancel reverses stock with a reason.
+7. **Nothing is deleted.** Corrections point to the original; cancel reverses stock with a reason. (Only an item nothing ever used can be deleted by the Admin — T08; used items are made Inactive.)
 8. An OGP whose transfer is already received **cannot be cancelled**.
 9. Receiving farm **cannot receive more than was sent** ("Extra items need a separate IGP").
 10. Shortfall (received < challan/sent) is **amber, not an error** — the slip still saves.

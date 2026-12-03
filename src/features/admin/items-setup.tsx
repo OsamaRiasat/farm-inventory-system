@@ -1,9 +1,9 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { clsx } from "clsx";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Bi } from "@/components/layout/bi";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
@@ -47,7 +47,13 @@ export function ItemsSetup() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  useOnHide(() => setDraft(null));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [result, setResult] = useState<DeleteResult | null>(null);
+  useOnHide(() => {
+    setDraft(null);
+    setSelected(new Set());
+    setResult(null);
+  });
 
   if (items.isError) return <LoadError onRetry={() => items.refetch()} />;
   const categories = [...new Set((items.data ?? []).map((i) => i.category))].sort();
@@ -65,7 +71,48 @@ export function ItemsSetup() {
   ];
   const pending = requests.data ?? [];
 
+  const shownIds = rows.map((i) => i.id);
+  const allShown = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
+  const toggle = (ids: string[], on: boolean) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const onDeleted = (r: DeleteResult) => {
+    setResult(r);
+    setSelected(new Set());
+  };
+
   const columns: Column<Item>[] = [
+    {
+      key: "select",
+      header: (
+        <input
+          type="checkbox"
+          className="size-5"
+          aria-label={tInline("items.selectAll")}
+          checked={allShown}
+          onChange={(e) => toggle(shownIds, e.target.checked)}
+        />
+      ),
+      cell: (i) => (
+        // Clicking or pressing Enter / Space on the box selects; it never opens the edit drawer.
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            className="size-5"
+            data-select-item={i.id}
+            aria-label={tInline("items.select", { name: i.name })}
+            checked={selected.has(i.id)}
+            onChange={(e) => toggle([i.id], e.target.checked)}
+          />
+        </span>
+      ),
+    },
     { key: "number", header: <Bi id="col.no" />, cell: (i) => <span className="num">{i.number}</span>, sortValue: (i) => i.number, align: "right" },
     { key: "name", header: <Bi id="items.nameEn" />, cell: (i) => <span className="font-medium">{i.name}</span>, sortValue: (i) => i.name },
     { key: "nameUr", header: <Bi id="items.nameUr" />, cell: (i) => <span lang="ur" dir="rtl">{i.nameUr}</span> },
@@ -136,6 +183,27 @@ export function ItemsSetup() {
               </select>
             </label>
           </div>
+          {result && (
+            <div role="status" className="card flex flex-col gap-1 p-3 text-sm">
+              <Bi id="items.deleted" values={{ n: String(result.deleted) }} />
+              {result.kept.length > 0 && (
+                <p className="font-medium text-warning">
+                  <Bi id="items.keptUsed" values={{ names: result.kept.join(", ") }} />
+                </p>
+              )}
+            </div>
+          )}
+          {selected.size > 0 && (
+            <div className="card flex flex-wrap items-center gap-3 p-3 text-sm">
+              <span className="num font-medium">
+                <Bi id="items.selected" values={{ n: String(selected.size) }} inline />
+              </span>
+              <DeleteItems ids={[...selected]} label="items.deleteSelected" onDone={onDeleted} />
+              <button type="button" className="btn min-h-10" onClick={() => setSelected(new Set())}>
+                <Bi id="items.clearSelection" inline />
+              </button>
+            </div>
+          )}
           {!items.data ? (
             <SkeletonRows rows={8} />
           ) : (
@@ -149,12 +217,99 @@ export function ItemsSetup() {
           )}
         </>
       )}
-      {draft && <ItemDrawer key={draft.requestId ?? draft.id ?? "new"} initial={draft} categories={categories} onClose={() => setDraft(null)} />}
+      {draft && (
+        <ItemDrawer
+          key={draft.requestId ?? draft.id ?? "new"}
+          initial={draft}
+          categories={categories}
+          onClose={() => setDraft(null)}
+          onDeleted={(r) => {
+            onDeleted(r);
+            setDraft(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function ItemDrawer({ initial, categories, onClose }: { initial: Draft; categories: string[]; onClose: () => void }) {
+type DeleteResult = { deleted: number; kept: string[] };
+
+/**
+ * The Delete button and its confirm dialog (one item from the drawer, or the selected rows).
+ * Focus starts on "Keep". The server deletes only never-used items and names the ones it kept.
+ */
+function DeleteItems({ ids, label, onDone }: { ids: string[]; label: MsgId; onDone: (r: DeleteResult) => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const [error, setError] = useState<MsgId | null>(null);
+  const mutation = useApiMutation(api.deleteItems);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn min-h-10 text-danger"
+        onClick={() => {
+          setError(null);
+          dialogRef.current?.showModal();
+          keepRef.current?.focus();
+        }}
+      >
+        <Trash2 size={18} aria-hidden />
+        <Bi id={label} inline />
+      </button>
+      <dialog ref={dialogRef} className="sheet" aria-labelledby={titleId}>
+        <form
+          className="flex flex-col gap-3 p-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              const r = await mutation.mutateAsync({ ids });
+              dialogRef.current?.close();
+              onDone(r);
+            } catch (err) {
+              setError(err instanceof ApiError ? err.id : "err.notSaved");
+            }
+          }}
+        >
+          <h2 id={titleId} className="text-lg font-semibold">
+            <Bi id="items.deleteTitle" values={{ n: String(ids.length) }} />
+          </h2>
+          <p className="text-sm">
+            <Bi id="items.deleteHint" />
+          </p>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-danger">
+              <Bi id={error} inline />
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <button ref={keepRef} type="button" className="btn btn-primary" onClick={() => dialogRef.current?.close()}>
+              <Bi id="items.keep" inline />
+            </button>
+            <button type="submit" className="btn border-danger text-danger" disabled={mutation.isPending}>
+              <Bi id="items.confirmDelete" inline />
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+function ItemDrawer({
+  initial,
+  categories,
+  onClose,
+  onDeleted,
+}: {
+  initial: Draft;
+  categories: string[];
+  onClose: () => void;
+  onDeleted: (r: DeleteResult) => void;
+}) {
   const titleId = useId();
   const listId = useId();
   const [d, setD] = useState(initial);
@@ -248,6 +403,11 @@ function ItemDrawer({ initial, categories, onClose }: { initial: Draft; categori
           <Bi id={d.requestId ? "items.approve" : "slip.save"} inline />
         </button>
       </form>
+      {d.id && !d.requestId && (
+        <div className="border-t border-line pt-3">
+          <DeleteItems ids={[d.id]} label="items.delete" onDone={onDeleted} />
+        </div>
+      )}
       {d.requestId && (
         <form
           className="flex flex-col gap-2 border-t border-line pt-3"

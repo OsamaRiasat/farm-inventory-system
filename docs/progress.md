@@ -95,6 +95,7 @@ Update this file at the end of each work session: what's done, what's next, deci
   - Shown everywhere slips are: F6 chips + item search ("Eggs: +750"), A2 type filter, F7 / A3 / print (`DrBody`), stock card, audit, A1 "Farms today" DR column, new A7 report "Daily reports" (Excel + totals). Gate register now IGP / OGP only.
   - Items: migration `20261128000002_daily_report` (enum value, columns, Eggs / Plastic Tray / Eggs Box in "Current Assets" only if the name isn't there; Gatta Tray reused). Seed `items.json` → 1,950 items. Demo seeds Daily Reports at every layer / breeder farm with a separate PRNG.
   - Tests: +5 rules, `e2e/daily-report.spec.ts` (4), +1 phone. Full suite 121; the only failure in the full run was the existing T01 item-request test, which passes alone (load flake).
+- 2026-12-03 — **T08 Admin deletes items (one or bulk)** — A9 checkbox column + "Select all shown" → "Delete selected", and "Delete item" in the edit drawer; confirm dialog (focus on Keep). `POST /api/items/delete` → `deleteItems` deletes only items nothing ever used (movements, slip / return / count lines, old Feed All rows); used items and Eggs / Hatching Eggs are kept and named ("make them Inactive instead"). Audit `delete_item`. Side fix: next Item No. taken under an advisory lock (two adds at once collided). Tests `e2e/delete-items.spec.ts` (4); full suite 125 pass. No migration.
 
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
@@ -116,6 +117,7 @@ Update this file at the end of each work session: what's done, what's next, deci
 - [ ] Optional: server-sent events instead of 30 s polling
 
 ## Decisions log
+- 2026-12-03 — Item delete (T08) is a real delete, but only for items with no history; anything used stays (rule 7) and is made Inactive instead. Bulk delete reports deleted / kept rather than failing the whole batch.
 - 2026-11-28 — Daily Report is a fourth slip type in the `Slip` table (not a separate table), so lists, detail, print, audit, stock card and cancel reuse the slip code. Its only stock effect is stored as its one derived line (Eggs). Not correctable: cancel + re-enter.
 - 2026-11-24 — Backend built: TypeScript route handlers in the same Next.js app + PostgreSQL with **Prisma 7** (chosen over Drizzle), full cutover, **mock removed** (one code path; the demo is a seeded database). Login = username + password with a DB session cookie (no Auth.js). Saves serialise per farm with Postgres advisory locks. Hosting (App Runner) still to do.
 - 2026-11-24 — Backend proposal written (`docs/kb/09-backend-architecture.md`): TypeScript in the same Next.js app (reuses engine + Zod schemas) over FastAPI; PostgreSQL; one container on AWS App Runner (moving off Vercel).

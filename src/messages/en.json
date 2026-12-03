@@ -469,5 +469,18 @@
   "err.zeroOrMore": "Enter 0 or more",
   "err.drNoCorrection": "A Daily Report can't be corrected. Cancel it and enter it again.",
   "report.daily-reports": "Daily reports",
-  "dash.dr": "DR"
+  "dash.dr": "DR",
+  "audit.delete_item": "Item deleted",
+  "items.select": "Select {name}",
+  "items.selectAll": "Select all shown",
+  "items.selected": "{n} selected",
+  "items.clearSelection": "Clear selection",
+  "items.deleteSelected": "Delete selected",
+  "items.delete": "Delete item",
+  "items.deleteTitle": "Delete {n} item(s)?",
+  "items.deleteHint": "Only items never used on a slip or stock count are deleted, for good. Items that were used stay in the list: make them Inactive instead.",
+  "items.keep": "Keep",
+  "items.confirmDelete": "Delete",
+  "items.deleted": "{n} item(s) deleted.",
+  "items.keptUsed": "Not deleted (already used — make them Inactive instead): {names}"
 }
