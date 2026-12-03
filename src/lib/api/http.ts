@@ -142,6 +142,7 @@ export const httpApi = {
   addShed: (input: { farmId: string; name: string; by?: string }) => post<Shed>("/sheds", input),
   updateShed: (input: { id: string; name: string; active: boolean; by?: string }) => post<Shed>(`/sheds/${enc(input.id)}`, input),
   saveItem: (input: ItemInput) => post<Item>("/items", input),
+  deleteItems: (input: { ids: string[] }) => post<{ deleted: number; kept: string[] }>("/items/delete", input),
   saveUser: (input: UserInput) => post<User>(input.id ? `/users/${enc(input.id)}` : "/users", input),
   setUserPassword: (input: { id: string; password: string }) => post<User>(`/users/${enc(input.id)}/password`, { password: input.password }),
 

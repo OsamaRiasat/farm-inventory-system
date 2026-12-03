@@ -101,6 +101,7 @@ Thin handlers: session → permission → service → JSON (`handler()` in `src/
 | approveItemRequest · rejectItemRequest | `POST /api/item-requests/[id]/approve` (body = the final item fields) · `/api/item-requests/[id]/reject` (`note`) | Admin |
 | correctSlip · cancelSlip · cancelReturn · rejectCorrection · resolveShortfall | `POST /api/slips/[id]/{correct,cancel}` · `/api/returns/[id]/cancel` · `/api/corrections/[id]/reject` · `/api/transfers/[id]/resolve` | Admin |
 | updateFarm · addShed · updateShed · saveItem | `POST /api/farms/[id]` · `/api/sheds` · `/api/sheds/[id]` · `/api/items` | Admin |
+| deleteItems `{ ids }` → `{ deleted, kept }` (only never-used items; Eggs / Hatching Eggs kept) | `POST /api/items/delete` | Admin |
 | (session) | `POST /api/auth/login` `{username, password}` · `POST /api/auth/logout` · `GET /api/me` → the `Session` or null | — |
 
 - **The server never trusts who / which farm from the body.** `preparedBy`, `by`, `requestedBy` are replaced by the signed-in user's name; a Farm User's `farmId` must be their own (or is filled in). The `by` fields in the function inputs are now optional and ignored.

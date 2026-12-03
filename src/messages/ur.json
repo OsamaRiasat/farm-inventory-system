@@ -470,5 +470,18 @@
   "err.zeroOrMore": "0 یا زیادہ لکھیں",
   "err.drNoCorrection": "روزانہ رپورٹ درست نہیں کی جا سکتی۔ اسے منسوخ کر کے دوبارہ درج کریں۔",
   "report.daily-reports": "روزانہ رپورٹس",
-  "dash.dr": "DR"
+  "dash.dr": "DR",
+  "audit.delete_item": "آئٹم حذف",
+  "items.select": "{name} منتخب کریں",
+  "items.selectAll": "سب دکھائے گئے منتخب کریں",
+  "items.selected": "{n} منتخب",
+  "items.clearSelection": "انتخاب ختم کریں",
+  "items.deleteSelected": "منتخب حذف کریں",
+  "items.delete": "آئٹم حذف کریں",
+  "items.deleteTitle": "{n} آئٹم حذف کریں؟",
+  "items.deleteHint": "صرف وہ آئٹم ہمیشہ کے لیے حذف ہوں گے جو کبھی کسی سلپ یا اسٹاک گنتی میں استعمال نہیں ہوئے۔ استعمال شدہ آئٹم فہرست میں رہیں گے: انہیں غیر فعال کر دیں۔",
+  "items.keep": "رہنے دیں",
+  "items.confirmDelete": "حذف کریں",
+  "items.deleted": "{n} آئٹم حذف ہو گئے۔",
+  "items.keptUsed": "حذف نہیں ہوئے (استعمال ہو چکے — انہیں غیر فعال کریں): {names}"
 }
