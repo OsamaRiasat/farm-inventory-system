@@ -64,7 +64,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T05 | Normal | deployed | s-batch1 | 2026-11-28 08:21 | 7b831ed | pass 11-28 08:21 | Admin: add users, edit users, set a new password | docs/plans/T05-admin-users.md | — |
 | T06 | Normal | deployed | s-batch1 | 2026-11-28 08:21 | 61e8201 | pass 11-28 08:21 | Excel: formatted .xlsx, items grouped by category (merged rows) | docs/plans/T06-excel-xlsx.md | — |
 | T07 | High | deployed | s-t07-dr | 2026-11-28 08:52 | a6a18d5 | pass 11-28 08:40 | Daily Report slip (DR) + Current Assets items | docs/plans/T07-daily-report.md | — |
-| T08 | Normal | committed | s-t08-delete | 2026-12-03 06:36 | bc73f9c | — | Admin: delete items (one or many) — only never-used items | docs/plans/T08-delete-items.md | — |
+| T08 | Normal | deployed | s-t08-delete | 2026-12-03 06:55 | bc73f9c | — | Admin: delete items (one or many) — only never-used items | docs/plans/T08-delete-items.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -141,3 +141,4 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-03 06:36 · T08 · working → worked · by s-t08-delete · 125 tests pass
 - 2026-12-03 06:36 · T08 · worked → committed · by s-t08-delete · commit bc73f9c · on branch t08-delete-items, not merged: main has another session's uncommitted en/ur.json edits
 - 2026-12-03 06:40 · T08 · note · by s-t08-delete · merged into main (dd35a80) after 5a229f7; full suite 124/125, farm-flow OGP test flaked once, passes alone
+- 2026-12-03 06:55 · T08 · committed → deployed · by s-t08-delete · Vercel q588d5wp3 Ready; no migration; /api/items/delete live (401 signed out)
