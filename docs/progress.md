@@ -103,6 +103,11 @@ Update this file at the end of each work session: what's done, what's next, deci
 - 2026-12-09 — **Urdu names for every item** (developer: "put urdu to missing items"): 1,886 of 1,951 items had no `nameUr`. Filled in `items.json` in the same style as the 65 hand-made ones (spoken Urdu script, digits 0–9; bare part numbers get their kind, e.g. "ڈیزل فلٹر 19573"; vaccines end in "ویکسین"). Migration `20261209000000_item_urdu_names` fills live items only where Urdu is still empty (Admin edits kept). Demo seed now picks "everyday items" by aliases (same 65) instead of by Urdu. Test in `backend.spec.ts`; applied to local DB (0 empty). Client should skim the list — names were transliterated, not supplied by them.
   - Live: migration applied on Neon (1,886 filled, 0 empty of 1,987 — Admin-added items already had Urdu); Vercel prod `g9cpbzgec` Ready from `main`. Full e2e suite not run this session.
 
+- 2026-12-09 — **Daily Report: Market Eggs and Discarded Eggs into stock** (developer: "just like hatching eggs we need to store market eggs discard eggs")
+  - New items "Market Eggs / مارکیٹ انڈے" (1975) and "Discarded Eggs / ضائع انڈے" (1976), Current Assets, QTY; migration `20261209000001_market_discarded_eggs_items` (only if the name isn't there). `saveDR` now adds up to four lines (`drLines`); `DR_STOCK_ITEM_NAMES` protects all four from delete. Form, slip view and print show each "… added to stock". Earlier reports not back-filled.
+  - Fix: slip view and the Daily reports report showed "Eggs added to stock" as the sum of all lines (Eggs + Hatching since 3 Dec); now `eggsToStock()` from the counts. Test now checks the exact cell.
+  - 121 green (T01 item-request test flaky under load, passes alone).
+
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
 - [ ] Item requests: show the farm its rejected requests + the Admin's note (now only the audit log has it)

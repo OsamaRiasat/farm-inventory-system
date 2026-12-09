@@ -3,6 +3,7 @@
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import { Bi } from "@/components/layout/bi";
+import { eggsToStock } from "@/features/daily-report/schema";
 import { fmtDate } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
 import { t, type MsgId } from "@/lib/i18n";
@@ -291,7 +292,7 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
  * Trays and boxes are recorded only.
  */
 function DrBody({ slip }: { slip: DR }) {
-  const toStock = slip.lines.reduce((n, l) => n + l.qty, 0);
+  const toStock = eggsToStock(slip);
   const row = (label: MsgId, n: number, strong?: boolean) => (
     <tr key={label} className={clsx(strong && "font-semibold")} data-dr-row={label}>
       <td>
@@ -316,6 +317,8 @@ function DrBody({ slip }: { slip: DR }) {
           {row("dr.discardedEggs", slip.discardedEggs)}
           {row("dr.toStock", toStock, true)}
           {row("dr.hatchingToStock", slip.hatchingEggs, true)}
+          {row("dr.marketToStock", slip.marketEggs, true)}
+          {row("dr.discardedToStock", slip.discardedEggs, true)}
         </tbody>
       </table>
       <table className="mt-3">

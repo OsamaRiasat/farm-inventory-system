@@ -62,6 +62,13 @@ function buildDr({ fields }: SlipFormData, base: BaseInput): BuiltInput {
   return { input: { ...base, ...counts, remarks: opt(fields.remarks) }, lineRows: [] };
 }
 
+/** Counts that also go into stock as their own item (shown under "Eggs added to stock"). */
+const ALSO_TO_STOCK: { key: DrCount; label: MsgId }[] = [
+  { key: "hatchingEggs", label: "dr.hatchingToStock" },
+  { key: "marketEggs", label: "dr.marketToStock" },
+  { key: "discardedEggs", label: "dr.discardedToStock" },
+];
+
 /** The fields, inside the form (so a saved or hidden form starts empty again). */
 function DrFields() {
   const [values, setValues] = useState<Record<DrCount, string>>(() => Object.fromEntries(DR_COUNTS.map((k) => [k, ""])) as Record<DrCount, string>);
@@ -96,14 +103,19 @@ function DrFields() {
           <span className={clsx("num text-xl font-semibold", over ? "text-danger" : "text-primary")}>
             {fmtQty(Math.max(toStock, 0))} <Bi id="dr.nos" inline />
           </span>
-          {!over && (
-            <span data-hatching-to-stock className="flex w-full items-baseline justify-between gap-2 border-t border-primary/30 pt-2">
-              <Bi id="dr.hatchingToStock" className="font-semibold" />
-              <span className="num text-xl font-semibold text-primary">
-                {fmtQty(n("hatchingEggs"))} <Bi id="dr.nos" inline />
+          {!over &&
+            ALSO_TO_STOCK.map(({ key, label }) => (
+              <span
+                key={key}
+                data-also-to-stock={key}
+                className="flex w-full items-baseline justify-between gap-2 border-t border-primary/30 pt-2"
+              >
+                <Bi id={label} className="font-semibold" />
+                <span className="num text-xl font-semibold text-primary">
+                  {fmtQty(n(key))} <Bi id="dr.nos" inline />
+                </span>
               </span>
-            </span>
-          )}
+            ))}
           {over && (
             <span className="w-full text-sm font-medium text-danger">
               <Bi

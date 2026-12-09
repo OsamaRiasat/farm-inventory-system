@@ -140,6 +140,10 @@ export function saveSIS(input: unknown, opts: SaveOpts = {}): Promise<SIS> {
 /** The stock items a Daily Report's eggs go into (category "Current Assets"; found by name, any case). */
 export const EGGS_ITEM_NAME = "Eggs";
 export const HATCHING_EGGS_ITEM_NAME = "Hatching Eggs";
+export const MARKET_EGGS_ITEM_NAME = "Market Eggs";
+export const DISCARDED_EGGS_ITEM_NAME = "Discarded Eggs";
+/** Every item a Daily Report puts into stock (the delete screen protects these). */
+export const DR_STOCK_ITEM_NAMES = [EGGS_ITEM_NAME, HATCHING_EGGS_ITEM_NAME, MARKET_EGGS_ITEM_NAME, DISCARDED_EGGS_ITEM_NAME];
 
 async function itemIdByName(tx: Tx, name: string) {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Item" WHERE lower(btrim(name)) = lower(${name}) LIMIT 1`;
@@ -147,9 +151,16 @@ async function itemIdByName(tx: Tx, name: string) {
   return rows[0].id;
 }
 
+/** A Daily Report's stock lines, in this order, skipping counts of 0. */
+async function drLines(tx: Tx, counts: [string, number][]) {
+  const lines: { itemId: string; qty: number }[] = [];
+  for (const [name, qty] of counts) if (qty > 0) lines.push({ itemId: await itemIdByName(tx, name), qty });
+  return lines;
+}
+
 /**
- * T07 Daily Report: one per farm per date (cancelled ones don't count). Two stock movements at most:
- * Eggs in = Total − Hatching − Market − Discarded, and Hatching Eggs in = Hatching (none when 0).
+ * T07 Daily Report: one per farm per date (cancelled ones don't count). Up to four stock movements, none when 0:
+ * Eggs in = Total − Hatching − Market − Discarded; Hatching Eggs, Market Eggs and Discarded Eggs in = their counts.
  * Trays and boxes are recorded only.
  */
 export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
@@ -178,10 +189,12 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
       gattaTray: v.gattaTray,
       plasticTray: v.plasticTray,
       eggsBox: v.eggsBox,
-      lines: [
-        ...(eggs > 0 ? [{ itemId: await itemIdByName(tx, EGGS_ITEM_NAME), qty: eggs }] : []),
-        ...(v.hatchingEggs > 0 ? [{ itemId: await itemIdByName(tx, HATCHING_EGGS_ITEM_NAME), qty: v.hatchingEggs }] : []),
-      ],
+      lines: await drLines(tx, [
+        [EGGS_ITEM_NAME, eggs],
+        [HATCHING_EGGS_ITEM_NAME, v.hatchingEggs],
+        [MARKET_EGGS_ITEM_NAME, v.marketEggs],
+        [DISCARDED_EGGS_ITEM_NAME, v.discardedEggs],
+      ]),
       remarks: v.remarks || undefined,
     };
     return (await commitSlip(tx, slip, v.idempotencyKey, opts)) as DR;

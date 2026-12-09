@@ -2,6 +2,7 @@
 // cancellations are always included. The data is loaded once per report into a snapshot; the logic is plain code.
 
 import { daysBetween, today } from "@/lib/dates";
+import { eggsToStock } from "@/features/daily-report/schema";
 import { allBalances, farmBalances, stockCard } from "@/lib/stock";
 import type { ReportFilters, ReportResult, ReportRow, ReportType } from "@/lib/api/types";
 import type { AuditEntry, DR, Farm, Item, Movement, OGP, SISReturn, Slip, Transfer } from "@/types/domain";
@@ -281,7 +282,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
         hatchingEggs: x.hatchingEggs,
         marketEggs: x.marketEggs,
         discardedEggs: x.discardedEggs,
-        toStock: x.lines.reduce((n, l) => n + l.qty, 0),
+        toStock: eggsToStock(x),
         gattaTray: x.gattaTray,
         plasticTray: x.plasticTray,
         eggsBox: x.eggsBox,

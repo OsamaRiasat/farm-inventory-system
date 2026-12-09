@@ -12,7 +12,7 @@ import { farmInclude, toFarm, toItem, toItemRequest, toUser } from "../mappers";
 import { passwordSchema, userSchema, type UserInput } from "@/features/admin/user-schema";
 import { hashPassword } from "../password";
 import { audit, getFarm, inTx, parse, withFarmLock } from "../repo";
-import { EGGS_ITEM_NAME, HATCHING_EGGS_ITEM_NAME } from "./slips";
+import { DR_STOCK_ITEM_NAMES } from "./slips";
 
 export type FarmPatch = { id: string; name: string; type: Farm["type"]; active: boolean; by: string };
 export type ItemInput = Omit<Item, "id" | "number"> & { id?: string; by: string };
@@ -140,7 +140,7 @@ async function writeItem(tx: Tx, input: ItemInput): Promise<Item> {
 }
 
 /** Items the code looks up by name (Daily Report stock lines): never deleted, even before first use. */
-const PROTECTED_ITEMS = [EGGS_ITEM_NAME, HATCHING_EGGS_ITEM_NAME].map((n) => n.toLowerCase());
+const PROTECTED_ITEMS = DR_STOCK_ITEM_NAMES.map((n) => n.toLowerCase());
 
 /**
  * Deletes items for good — only ones never used: no stock movement, slip line, SIS return line, stock

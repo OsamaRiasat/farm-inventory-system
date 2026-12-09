@@ -45,7 +45,9 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
   }
   const toStock = page.locator("[data-to-stock]:visible");
   await expect(toStock).toContainText("750");
-  await expect(page.locator("[data-hatching-to-stock]:visible")).toContainText("8,000");
+  await expect(page.locator('[data-also-to-stock="hatchingEggs"]:visible')).toContainText("8,000");
+  await expect(page.locator('[data-also-to-stock="marketEggs"]:visible')).toContainText("1,200");
+  await expect(page.locator('[data-also-to-stock="discardedEggs"]:visible')).toContainText("50");
   expect(await focused(page)).toBe("remarks");
   await page.keyboard.type("شیڈ 2 کے انڈے");
   await page.keyboard.press("Enter");
@@ -54,6 +56,8 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
   await expect(page.getByRole("status").filter({ hasText: "DR-0101 saved" })).toBeVisible();
   await expect.poll(() => stock(farmId, "eggs")).toBe(750);
   expect(await stock(farmId, "hatching-eggs")).toBe(8000);
+  expect(await stock(farmId, "market-eggs")).toBe(1200);
+  expect(await stock(farmId, "discarded-eggs")).toBe(50);
 
   // Same date again: refused in the browser with the server's words, nothing saved.
   await page.locator('input[name="paperNo"]:visible').fill("0102");
@@ -102,11 +106,13 @@ test("Admin: Daily Report in the type filter, detail shows every field + eggs to
     ["Discarded Eggs", "20"],
     ["Eggs added to stock", "680"],
     ["Hatching Eggs added to stock", "4,000"],
+    ["Market Eggs added to stock", "300"],
+    ["Discarded Eggs added to stock", "20"],
     ["Gatta Tray", "170"],
     ["Plastic Tray", "9"],
     ["Eggs Box", "12"],
   ]) {
-    await expect(body.locator("tr").filter({ has: page.getByText(label, { exact: true }) })).toContainText(n);
+    await expect(body.locator("tr").filter({ has: page.getByText(label, { exact: true }) }).locator("td").last()).toHaveText(n);
   }
   await expect(body).toContainText("Admin view test");
   await expect(page.getByRole("button", { name: /Correct/ })).toHaveCount(0);

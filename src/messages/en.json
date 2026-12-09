@@ -461,6 +461,8 @@
   "dr.eggsBox": "Eggs Box",
   "dr.toStock": "Eggs added to stock",
   "dr.hatchingToStock": "Hatching Eggs added to stock",
+  "dr.marketToStock": "Market Eggs added to stock",
+  "dr.discardedToStock": "Discarded Eggs added to stock",
   "dr.toStockHint": "Total − Hatching − Market − Discarded",
   "dr.traysNote": "Recorded on the report only — trays and boxes don't change stock",
   "dr.nos": "Nos",

@@ -461,6 +461,8 @@
   "dr.eggsBox": "انڈوں کا ڈبہ",
   "dr.toStock": "اسٹاک میں شامل انڈے",
   "dr.hatchingToStock": "اسٹاک میں شامل ہیچنگ انڈے",
+  "dr.marketToStock": "اسٹاک میں شامل مارکیٹ انڈے",
+  "dr.discardedToStock": "اسٹاک میں شامل ضائع انڈے",
   "dr.toStockHint": "کل − ہیچنگ − مارکیٹ − ضائع",
   "dr.traysNote": "صرف رپورٹ پر درج — ٹرے اور ڈبے اسٹاک نہیں بدلتے",
   "dr.nos": "عدد",
