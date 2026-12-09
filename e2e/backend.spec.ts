@@ -1,5 +1,6 @@
 // What only a real backend can get wrong: two saves at once, retries, who may see and change what,
 // and the audit log that nobody can edit. Services run against the test database; permissions over HTTP.
+import { readFileSync } from "node:fs";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { ApiError } from "@/lib/api/errors";
 import { today } from "@/lib/dates";
@@ -156,7 +157,7 @@ test("sign out ends the session on the server", async ({ request }) => {
 });
 
 test("every seeded item has an Urdu name, in the seed file and in the database", async () => {
-  const { default: seeded } = await import("@/server/seed/items.json");
+  const seeded: { id: string; name: string; nameUr: string }[] = JSON.parse(readFileSync("src/server/seed/items.json", "utf8"));
   expect(seeded.filter((i) => !i.nameUr.trim()).map((i) => i.name)).toEqual([]);
   const missing = await db().item.findMany({ where: { id: { in: seeded.map((i) => i.id) }, nameUr: "" }, select: { name: true } });
   expect(missing).toEqual([]);

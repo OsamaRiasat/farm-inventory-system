@@ -470,7 +470,6 @@
   "err.drDateUsed": "A Daily Report for {date} is already saved ({no}). Only one per day.",
   "err.drWhole": "Whole numbers only",
   "err.zeroOrMore": "Enter 0 or more",
-  "err.drNoCorrection": "A Daily Report can't be corrected. Cancel it and enter it again.",
   "report.daily-reports": "Daily reports",
   "dash.dr": "DR",
   "audit.delete_item": "Item deleted",
@@ -485,5 +484,18 @@
   "items.keep": "Keep",
   "items.confirmDelete": "Delete",
   "items.deleted": "{n} item(s) deleted.",
-  "items.keptUsed": "Not deleted (already used — make them Inactive instead): {names}"
+  "items.keptUsed": "Not deleted (already used — make them Inactive instead): {names}",
+  "err.drNoAdd": "A Daily Report has no item lines — correct its counts instead",
+  "err.addNotOnTransfer": "This IGP received a transfer — it can only hold what the OGP sent",
+  "err.itemInactive": "{item} is Inactive — make it Active first",
+  "err.itemOnSlip": "{item} is already on this slip — change its quantity instead",
+  "detail.changeQty": "Change a quantity",
+  "detail.addItem": "Add a missing item",
+  "detail.addLine": "Add line",
+  "detail.removeLine": "Remove line",
+  "detail.newLine": "New",
+  "detail.requestOpenAdd": "Correction requested: add {item} {qty} ({reason}). Waiting for the Accounts Admin.",
+  "detail.requestOpenDr": "Correction requested: new counts ({reason}). Waiting for the Accounts Admin.",
+  "detail.rightCount": "Right count",
+  "corr.drCounts": "Daily Report counts"
 }

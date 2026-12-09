@@ -172,12 +172,24 @@ export interface User {
   active: boolean;
 }
 
+/** A Daily Report's seven counts (the ones a correction can change). */
+export type DrCounts = Pick<DR, "eggsReceived" | "hatchingEggs" | "marketEggs" | "discardedEggs" | "gattaTray" | "plasticTray" | "eggsBox">;
+
+/**
+ * A farm asks the Admin to correct a saved slip (T09: three kinds).
+ * qty: line `lineIndex` should be `requestedQty`. add: a missed item `itemId`, `requestedQty` (+ `bags` for feed).
+ * dr: a Daily Report's counts should be `drCounts`.
+ */
 export interface CorrectionRequest {
   id: string;
   slipId: string;
   farmId: string;
-  lineIndex: number;
-  requestedQty: number;
+  kind: "qty" | "add" | "dr";
+  lineIndex?: number;
+  requestedQty?: number;
+  itemId?: string;
+  bags?: number;
+  drCounts?: DrCounts;
   reason: string;
   requestedBy: string;
   at: string; // ISO date-time

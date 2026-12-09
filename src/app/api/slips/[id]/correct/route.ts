@@ -7,6 +7,8 @@ export const POST = handler<{ id: string }>("admin", async ({ params, body, user
   return correctSlip({
     slipId: params.id,
     lines: Array.isArray(b.lines) ? b.lines : [],
+    add: Array.isArray(b.add) ? b.add : undefined,
+    counts: b.counts && typeof b.counts === "object" ? b.counts : undefined,
     reason: String(b.reason ?? ""),
     requestId: typeof b.requestId === "string" ? b.requestId : undefined,
     by: user.name,

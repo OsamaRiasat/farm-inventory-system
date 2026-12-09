@@ -62,6 +62,13 @@ enum ReturnStatus {
   cancelled
 }
 
+/// What a farm's correction request asks for (T09).
+enum CorrectionKind {
+  qty
+  add
+  dr
+}
+
 enum CorrectionStatus {
   open
   approved
@@ -308,8 +315,14 @@ model CorrectionRequest {
   id           String           @id
   slipId       String
   farmId       String
-  lineIndex    Int
-  requestedQty Float
+  /// qty: change line `lineIndex` to `requestedQty`. add: a missed item `itemId`, `requestedQty` (+ `bags`). dr: Daily Report counts.
+  kind         CorrectionKind   @default(qty)
+  lineIndex    Int?
+  requestedQty Float?
+  itemId       String?
+  bags         Int?
+  /// Daily Report: the 7 counts the farm says are right ({ eggsReceived, hatchingEggs, … }).
+  drCounts     Json?
   reason       String
   requestedBy  String
   at           String

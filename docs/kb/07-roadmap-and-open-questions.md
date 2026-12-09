@@ -42,7 +42,8 @@ Progress is tracked in `docs/progress.md`.
 | Daily Report: does the farm have a paper DR book (paper No. required)? | Paper No. `DR-…` required like every slip. If there's no book, make it optional |
 | Daily Report: should Gatta Tray / Plastic Tray / Eggs Box ever move stock, and should "Gatta Tray" move to Current Assets? | **Decided 9 Dec 2026 (developer):** yes — each goes into stock as typed, and Gatta Tray (No. 1687) moved to Current Assets |
 | Daily Report: Hatching / Market / Discarded Eggs into stock (3 and 9 Dec 2026) — what about reports saved before? | Each goes into its own item (Current Assets), not into "Eggs". Reports saved before keep their stock as it was; no back-fill unless the client asks |
-| Daily Report: correction? | No Correct / Request correction: the Admin cancels and the farm re-enters |
+| Daily Report: correction? | Yes (developer, 9 Dec 2026, T09): Correct / Request correction change the seven counts; every stock line moves by the difference |
+| Missed item on a saved slip? | Farm asks (Request correction → Add a missing item), Admin adds it with Correct → Add line (developer, 9 Dec 2026, T09). Not on a received transfer's IGP |
 | Backend stack and hosting (not named in requirements or spec) | Decided 24 Nov 2026: Next.js route handlers + PostgreSQL (Prisma 7), built. Hosting default: one Docker container on AWS App Runner, RDS in Mumbai — see `09-backend-architecture.md` |
 
 ## Answered (client issue list, 29–30 Oct 2026)

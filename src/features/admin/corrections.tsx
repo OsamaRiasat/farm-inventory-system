@@ -11,7 +11,8 @@ import { useApiMutation, useCorrectionRequests, useFarms, useItemMap, useSlips }
 import { fmtStamp } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
 import { tInline, type MsgId } from "@/lib/i18n";
-import type { CorrectionRequest } from "@/types/domain";
+import type { CorrectionRequest, DrCounts } from "@/types/domain";
+import { DR_COUNTS } from "@/features/daily-report/schema";
 import { ResetOnHide } from "@/lib/on-hide";
 
 type Status = CorrectionRequest["status"];
@@ -86,7 +87,7 @@ export function Corrections() {
             <tbody>
               {requests.data.map((r) => {
                 const slip = slips.data?.find((s) => s.id === r.slipId);
-                const line = slip?.lines[r.lineIndex];
+                const line = r.kind === "qty" && r.lineIndex !== undefined ? slip?.lines[r.lineIndex] : undefined;
                 return (
                   <tr key={r.id}>
                     <td className="num whitespace-nowrap">{fmtStamp(r.at)}</td>
@@ -97,10 +98,34 @@ export function Corrections() {
                       </Link>
                     </td>
                     <td>
-                      {r.lineIndex + 1}. {line ? items.get(line.itemId)?.name : ""}
+                      {r.kind === "qty" && (
+                        <>
+                          {(r.lineIndex ?? 0) + 1}. {line ? items.get(line.itemId)?.name : ""}
+                        </>
+                      )}
+                      {r.kind === "add" && (
+                        <>
+                          <span className="text-xs font-semibold text-primary">
+                            <Bi id="detail.addItem" inline />
+                          </span>
+                          <div>{items.get(r.itemId ?? "")?.name}</div>
+                        </>
+                      )}
+                      {r.kind === "dr" && <Bi id="corr.drCounts" inline />}
                     </td>
-                    <td className="num text-right">{slip ? fmtQty(lineQty(slip, r.lineIndex)) : ""}</td>
-                    <td className="num text-right font-semibold">{fmtQty(r.requestedQty)}</td>
+                    <td className="num text-right">
+                      {r.kind === "qty" && slip && r.lineIndex !== undefined ? fmtQty(lineQty(slip, r.lineIndex)) : ""}
+                      {r.kind === "add" ? "—" : ""}
+                      {r.kind === "dr" && slip?.type === "DR" ? <DrCountsList counts={slip} /> : ""}
+                    </td>
+                    <td className="num text-right font-semibold">
+                      {r.kind === "dr" && r.drCounts ? <DrCountsList counts={r.drCounts} /> : fmtQty(r.requestedQty ?? 0)}
+                      {r.kind === "add" && r.bags ? (
+                        <div className="text-xs font-normal text-muted">
+                          {r.bags} <Bi id="line.bags" inline />
+                        </div>
+                      ) : null}
+                    </td>
                     <td dir="auto">
                       {r.reason}
                       <div className="text-xs text-muted">{r.requestedBy}</div>
@@ -129,6 +154,19 @@ export function Corrections() {
         </div>
       )}
     </div>
+  );
+}
+
+/** A Daily Report's counts, one per line: "Total Eggs Received 1,200". */
+function DrCountsList({ counts }: { counts: DrCounts }) {
+  return (
+    <ul className="text-xs font-normal">
+      {DR_COUNTS.map((k) => (
+        <li key={k} className="whitespace-nowrap">
+          <Bi id={`dr.${k}`} inline /> {fmtQty(counts[k])}
+        </li>
+      ))}
+    </ul>
   );
 }
 

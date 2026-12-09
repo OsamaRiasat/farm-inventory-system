@@ -84,8 +84,8 @@ function SlipDetailView({
   const mine = (requests.data ?? []).filter((r) => r.slipId === s.id);
   const request = requestId ? mine.find((r) => r.id === requestId && r.status === "open") : undefined;
   const editable = s.status === "saved";
-  // Daily Report: no Correct / Request correction (its eggs line is worked out) — the Admin cancels and re-enters.
-  const correctable = editable && s.type !== "DR";
+  // Daily Report (T09): Correct / Request correction change its counts; the eggs lines are worked out again.
+  const correctable = editable;
   const sisReturns = s.type === "SIS" ? (returns.data ?? []) : [];
   const returned = s.type === "SIS" ? returnedByLine(sisReturns, s.lines.length) : undefined;
   const returnable =
@@ -162,9 +162,16 @@ function SlipDetailView({
       )}
       {mine.map((r) => (
         <Banner key={r.id} tone={r.status === "rejected" ? "danger" : r.status === "approved" ? "ok" : "warn"}>
-          {r.status === "open" && (
-            <Bi id="detail.requestOpen" values={{ line: r.lineIndex + 1, qty: fmtQty(r.requestedQty), reason: r.reason }} />
+          {r.status === "open" && r.kind === "qty" && (
+            <Bi id="detail.requestOpen" values={{ line: (r.lineIndex ?? 0) + 1, qty: fmtQty(r.requestedQty ?? 0), reason: r.reason }} />
           )}
+          {r.status === "open" && r.kind === "add" && (
+            <Bi
+              id="detail.requestOpenAdd"
+              values={{ item: items.get(r.itemId ?? "")?.name ?? "", qty: fmtQty(r.requestedQty ?? 0), reason: r.reason }}
+            />
+          )}
+          {r.status === "open" && r.kind === "dr" && <Bi id="detail.requestOpenDr" values={{ reason: r.reason }} />}
           {r.status === "rejected" && <Bi id="detail.requestRejected" values={{ note: r.note ?? "" }} />}
           {r.status === "approved" && <Bi id="detail.requestApproved" />}
         </Banner>

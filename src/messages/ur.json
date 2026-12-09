@@ -470,7 +470,6 @@
   "err.drDateUsed": "{date} کی روزانہ رپورٹ پہلے سے محفوظ ہے ({no})۔ ایک دن میں صرف ایک۔",
   "err.drWhole": "صرف پورے عدد",
   "err.zeroOrMore": "0 یا زیادہ لکھیں",
-  "err.drNoCorrection": "روزانہ رپورٹ درست نہیں کی جا سکتی۔ اسے منسوخ کر کے دوبارہ درج کریں۔",
   "report.daily-reports": "روزانہ رپورٹس",
   "dash.dr": "DR",
   "audit.delete_item": "آئٹم حذف",
@@ -485,5 +484,18 @@
   "items.keep": "رہنے دیں",
   "items.confirmDelete": "حذف کریں",
   "items.deleted": "{n} آئٹم حذف ہو گئے۔",
-  "items.keptUsed": "حذف نہیں ہوئے (استعمال ہو چکے — انہیں غیر فعال کریں): {names}"
+  "items.keptUsed": "حذف نہیں ہوئے (استعمال ہو چکے — انہیں غیر فعال کریں): {names}",
+  "err.drNoAdd": "روزانہ رپورٹ میں آئٹم لائنیں نہیں ہوتیں — اس کی گنتی درست کریں",
+  "err.addNotOnTransfer": "یہ آئی جی پی ٹرانسفر کی وصولی ہے — اس میں صرف وہی آئٹم ہو سکتے ہیں جو او جی پی میں بھیجے گئے",
+  "err.itemInactive": "{item} غیر فعال ہے — پہلے اسے فعال کریں",
+  "err.itemOnSlip": "{item} پہلے سے اس پرچی پر ہے — اس کی مقدار تبدیل کریں",
+  "detail.changeQty": "مقدار تبدیل کریں",
+  "detail.addItem": "رہ جانے والا آئٹم شامل کریں",
+  "detail.addLine": "لائن شامل کریں",
+  "detail.removeLine": "لائن ہٹائیں",
+  "detail.newLine": "نئی",
+  "detail.requestOpenAdd": "درستگی کی درخواست: {item} {qty} شامل کریں ({reason})۔ اکاؤنٹس ایڈمن کا انتظار ہے۔",
+  "detail.requestOpenDr": "درستگی کی درخواست: نئی گنتی ({reason})۔ اکاؤنٹس ایڈمن کا انتظار ہے۔",
+  "detail.rightCount": "درست گنتی",
+  "corr.drCounts": "روزانہ رپورٹ کی گنتی"
 }

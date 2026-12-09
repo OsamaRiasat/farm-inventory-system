@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api/errors";
 import { addDays, today } from "@/lib/dates";
 import { returnedPerLine } from "@/lib/slip-rules";
 import { db } from "@/server/db";
-import { cancelSlip, correctSlip } from "@/server/services/corrections";
+import { cancelSlip, correctSlip, listCorrectionRequests, rejectCorrection, requestCorrection } from "@/server/services/corrections";
 import { cancelReturn, listReturns, returnUnused } from "@/server/services/returns";
 import { getSlipById, receiveTransfer, saveDR, saveIGP, saveOGP, saveSIS } from "@/server/services/slips";
 import { approveItemRequest, listItemRequests, rejectItemRequest, requestItem, saveItem } from "@/server/services/setup";
@@ -528,9 +528,6 @@ test("Daily Report: one per farm per date — a second one is refused until the 
   expect(await stock(farmId, MARKET)).toBe(0);
   await dr(farmId, { eggsReceived: 80 });
   expect(await stock(farmId, EGGS)).toBe(130);
-  // A Daily Report can't be corrected (cancel and re-enter instead).
-  const again = await dr(farmId, { eggsReceived: 5 }, { date: addDays(today(), -2) });
-  expect((await errorOf(() => correctSlip({ slipId: again.id, lines: [{ index: 0, qty: 1 }], reason: "x", by: "Admin" })))?.id).toBe("err.drNoCorrection");
 });
 
 test("Current Assets items exist once each — Gatta Tray reused and moved, the migrations add nothing a second time", async () => {
@@ -557,3 +554,138 @@ test("Current Assets items exist once each — Gatta Tray reused and moved, the 
   }
 });
 
+
+// ── T09: a missed item on a saved slip, and Daily Report counts ──
+
+test("Correct adds a missed item as a new line: stock moves for it only, the old lines stay", async () => {
+  const farmId = await testFarm({ gloves: 3 });
+  const igp = await saveIGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "X" },
+    lines: [{ itemId: "drill", qtyChallan: 2, qtyReceived: 2 }],
+  });
+  const corrected = await correctSlip({ slipId: igp.id, lines: [], add: [{ itemId: "nylon-rope", qty: 5 }], reason: "Rope missed", by: "Admin" });
+  expect(corrected.no).toBe(`${igp.no}-C1`);
+  expect(corrected.lines).toEqual([
+    { itemId: "drill", qtyChallan: 2, qtyReceived: 2 },
+    { itemId: "nylon-rope", qtyChallan: 5, qtyReceived: 5 },
+  ]);
+  expect(await stock(farmId, "drill")).toBe(2);
+  expect(await stock(farmId, "nylon-rope")).toBe(5);
+  expect((await getSlipById(igp.id)).status).toBe("corrected");
+
+  // OGP / SIS: the added line takes stock out, and can't take it below 0.
+  const ogp = await saveOGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), to: { kind: "outside", ms: "Shop", reason: "repair" },
+    lines: [{ itemId: "drill", qty: 1 }],
+  });
+  const tooMany = await errorOf(() => correctSlip({ slipId: ogp.id, lines: [], add: [{ itemId: "gloves", qty: 4 }], reason: "x", by: "Admin" }));
+  expect(tooMany?.id).toBe("err.wouldGoNegative");
+  await correctSlip({ slipId: ogp.id, lines: [{ index: 0, qty: 2 }], add: [{ itemId: "gloves", qty: 3 }], reason: "x", by: "Admin" });
+  expect(await stock(farmId, "drill")).toBe(0);
+  expect(await stock(farmId, "gloves")).toBe(0);
+});
+
+test("Correct: an added item can't already be on the slip, needs a quantity, and Bags for feed; nothing changed is refused", async () => {
+  const farmId = await testFarm({ drill: 5, "feed-all": 1000 });
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "drill", qty: 1 }] });
+  const fix = (add: { itemId: string; qty: number; bags?: number }[]) => errorOf(() => correctSlip({ slipId: sis.id, lines: [], add, reason: "x", by: "Admin" }));
+  expect(await fix([{ itemId: "drill", qty: 1 }])).toEqual({ id: "err.itemOnSlip", values: { item: "Drill Machine" } });
+  expect((await fix([{ itemId: "gloves", qty: 0 }]))?.id).toBe("err.qtyAboveZero");
+  expect((await fix([{ itemId: "feed-all", qty: 50 }]))?.id).toBe("err.bagsRequired");
+  expect((await fix([{ itemId: "no-such-item", qty: 1 }]))?.id).toBe("err.notFound");
+  expect((await fix([]))?.id).toBe("detail.noChange");
+  const ok = await correctSlip({ slipId: sis.id, lines: [], add: [{ itemId: "feed-all", qty: 50, bags: 1 }], reason: "Feed missed", by: "Admin" });
+  expect(ok.lines[1]).toEqual({ itemId: "feed-all", qty: 50, bags: 1 });
+  expect(await stock(farmId, "feed-all")).toBe(950);
+});
+
+test("Correct: a received transfer's IGP can't get new lines; an in-transit OGP can, and the farm receives it", async () => {
+  const from = await testFarm({ chips: 50, gloves: 10 });
+  const to = await testFarm();
+  const ogp = await saveOGP({ ...base(), farmId: from, idempotencyKey: key(), paperNo: key(), to: { kind: "farm", farmId: to }, lines: [{ itemId: "chips", qty: 10 }] });
+  await correctSlip({ slipId: ogp.id, lines: [], add: [{ itemId: "gloves", qty: 4 }], reason: "Gloves sent too", by: "Admin" });
+  expect(await stock(from, "gloves")).toBe(6);
+  const igp = await receiveTransfer({
+    ...base(), farmId: to, idempotencyKey: key(), paperNo: key(), transferId: ogp.transferId, lines: [{ qtyReceived: 10 }, { qtyReceived: 4 }],
+  });
+  expect(igp.lines.map((l) => l.itemId)).toEqual(["chips", "gloves"]);
+  const err = await errorOf(() => correctSlip({ slipId: igp.id, lines: [], add: [{ itemId: "drill", qty: 1 }], reason: "x", by: "Admin" }));
+  expect(err?.id).toBe("err.addNotOnTransfer");
+});
+
+test("Request correction: the farm asks for a missed item, the Admin's correction adds it and closes the request", async () => {
+  const farmId = await testFarm({ drill: 5 });
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "drill", qty: 1 }] });
+  const ask = (extra: Record<string, unknown>) =>
+    requestCorrection({ slipId: sis.id, reason: "Forgot it", requestedBy: "Farm", ...extra } as Parameters<typeof requestCorrection>[0]);
+  expect((await errorOf(() => ask({ itemId: "drill", requestedQty: 1 })))?.id).toBe("err.itemOnSlip");
+  expect((await errorOf(() => ask({ itemId: "gloves", requestedQty: 0 })))?.id).toBe("err.qtyAboveZero");
+  const request = await ask({ itemId: "gloves", requestedQty: 2 });
+  expect(request).toMatchObject({ kind: "add", itemId: "gloves", requestedQty: 2, status: "open" });
+  expect(request.lineIndex).toBeUndefined();
+
+  // Still works the old way: a line's right quantity.
+  const qty = await ask({ lineIndex: 0, requestedQty: 2 });
+  expect(qty).toMatchObject({ kind: "qty", lineIndex: 0, requestedQty: 2 });
+  await rejectCorrection({ requestId: qty.id, note: "One at a time", by: "Admin" });
+
+  await db().movement.create({ data: { farmId, itemId: "gloves", slipId: "opening", date: "2026-01-01", qtyIn: 2, qtyOut: 0 } });
+  const corrected = await correctSlip({ slipId: sis.id, lines: [], add: [{ itemId: "gloves", qty: 2 }], reason: request.reason, by: "Admin", requestId: request.id });
+  expect(corrected.lines.map((l) => l.itemId)).toEqual(["drill", "gloves"]);
+  expect(await stock(farmId, "gloves")).toBe(0);
+  const after = (await listCorrectionRequests({ farmId })).find((r) => r.id === request.id);
+  expect(after).toMatchObject({ status: "approved", correctionId: corrected.id });
+});
+
+test("Daily Report correction: counts change, every stock line moves by the difference", async () => {
+  const farmId = await testFarm();
+  const first = await dr(farmId, { eggsReceived: 1000, marketEggs: 200, discardedEggs: 10 });
+  expect(await stock(farmId, EGGS)).toBe(790);
+  expect(await stock(farmId, HATCHING)).toBe(0);
+
+  const fix = (counts: Record<string, number>) =>
+    correctSlip({ slipId: first.id, lines: [], counts: { ...countsOf(first), ...counts } as never, reason: "Miscounted", by: "Admin" });
+  // Same rules and messages as the form.
+  expect((await errorOf(() => fix({ marketEggs: 2000 })))?.id).toBe("err.drEggsOver");
+  expect((await errorOf(() => fix({ gattaTray: 1.5 })))?.id).toBe("err.drWhole");
+  expect((await errorOf(() => fix({})))?.id).toBe("detail.noChange");
+  // Line edits / added items don't apply to a Daily Report.
+  expect((await errorOf(() => correctSlip({ slipId: first.id, lines: [], add: [{ itemId: "drill", qty: 1 }], reason: "x", by: "Admin" })))?.id).toBe("detail.noChange");
+
+  // Hatching 0 → 300: a Hatching Eggs line appears; Eggs go down by the same 300.
+  const corrected = await fix({ hatchingEggs: 300, gattaTray: 40 });
+  expect(corrected).toMatchObject({ type: "DR", hatchingEggs: 300, gattaTray: 40, no: `${first.no}-C1` });
+  expect(corrected.lines).toEqual(expect.arrayContaining([{ itemId: EGGS, qty: 490 }, { itemId: HATCHING, qty: 300 }]));
+  expect(await stock(farmId, EGGS)).toBe(490);
+  expect(await stock(farmId, HATCHING)).toBe(300);
+  expect(await stock(farmId, "egg-tray")).toBe(40); // Gatta Tray: trays go into stock too, so their correction moves it
+  expect(await stock(farmId, "market-eggs")).toBe(200); // unchanged count, unchanged stock
+  expect((await getSlipById(first.id)).status).toBe("corrected");
+
+  // A second correction, and a cancel, still add up.
+  const again = await correctSlip({ slipId: corrected.id, lines: [], counts: { ...countsOf(corrected), hatchingEggs: 0 } as never, reason: "x", by: "Admin" });
+  expect(again.lines.find((l) => l.itemId === HATCHING)).toBeUndefined();
+  expect(again.lines).toContainEqual({ itemId: EGGS, qty: 790 });
+  expect(await stock(farmId, EGGS)).toBe(790);
+  expect(await stock(farmId, HATCHING)).toBe(0);
+  await cancelSlip({ slipId: again.id, reason: "x", by: "Admin" });
+  expect(await stock(farmId, EGGS)).toBe(0);
+});
+
+test("Daily Report: the farm requests new counts; checked like the form", async () => {
+  const farmId = await testFarm();
+  const report = await dr(farmId, { eggsReceived: 500 });
+  const ask = (counts: Record<string, number>) => requestCorrection({ slipId: report.id, counts: { ...countsOf(report), ...counts } as never, reason: "Typed wrong", requestedBy: "Farm" });
+  expect((await errorOf(() => ask({ hatchingEggs: 600 })))?.id).toBe("err.drEggsOver");
+  expect((await errorOf(() => ask({})))?.id).toBe("detail.noChange");
+  const request = await ask({ eggsReceived: 520 });
+  expect(request).toMatchObject({ kind: "dr", drCounts: { eggsReceived: 520, hatchingEggs: 0 }, status: "open" });
+  const corrected = await correctSlip({ slipId: report.id, lines: [], counts: request.drCounts, reason: request.reason, by: "Admin", requestId: request.id });
+  expect(await stock(farmId, EGGS)).toBe(520);
+  expect((await listCorrectionRequests({ farmId })).find((r) => r.id === request.id)).toMatchObject({ status: "approved", correctionId: corrected.id });
+});
+
+function countsOf(slip: object) {
+  const keys = ["eggsReceived", "hatchingEggs", "marketEggs", "discardedEggs", "gattaTray", "plasticTray", "eggsBox"];
+  return Object.fromEntries(keys.map((k) => [k, (slip as Record<string, unknown>)[k]]));
+}

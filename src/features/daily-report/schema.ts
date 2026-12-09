@@ -54,15 +54,7 @@ export function drSchema(rules: DrRules) {
     })
     .superRefine((v, ctx) => {
       checkSlipBase(rules, "DR", v, ctx);
-      const used = v.hatchingEggs + v.marketEggs + v.discardedEggs;
-      if (used > v.eggsReceived) {
-        ctx.addIssue({
-          code: "custom",
-          message: "err.drEggsOver",
-          params: { n: fmtQty(used), total: fmtQty(v.eggsReceived) },
-          path: ["eggsReceived"],
-        });
-      }
+      checkEggs(v, ctx);
       const existing = v.date ? rules.reportOn?.(v.date) : undefined;
       if (existing) {
         ctx.addIssue({ code: "custom", message: "err.drDateUsed", params: { date: fmtDate(v.date), no: existing }, path: ["date"] });
@@ -71,3 +63,32 @@ export function drSchema(rules: DrRules) {
 }
 
 export type DrInput = z.infer<ReturnType<typeof drSchema>>;
+
+/** Hatching + Market + Discarded can't be more than Total Eggs Received. */
+function checkEggs(v: { eggsReceived: number; hatchingEggs: number; marketEggs: number; discardedEggs: number }, ctx: z.RefinementCtx) {
+  const used = v.hatchingEggs + v.marketEggs + v.discardedEggs;
+  if (used > v.eggsReceived) {
+    ctx.addIssue({
+      code: "custom",
+      message: "err.drEggsOver",
+      params: { n: fmtQty(used), total: fmtQty(v.eggsReceived) },
+      path: ["eggsReceived"],
+    });
+  }
+}
+
+/**
+ * T09: a Daily Report's counts on a correction (Admin's Correct, farm's Request correction). Same rules and messages as
+ * the form, but every count must be given (they start from the saved report).
+ */
+export const drCountsSchema = z
+  .object({
+    eggsReceived: count,
+    hatchingEggs: count,
+    marketEggs: count,
+    discardedEggs: count,
+    gattaTray: count,
+    plasticTray: count,
+    eggsBox: count,
+  })
+  .superRefine(checkEggs);

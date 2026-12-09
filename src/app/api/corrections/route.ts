@@ -1,3 +1,4 @@
+import type { DrCounts } from "@/types/domain";
 import { farmFor, handler } from "@/server/route";
 import { listCorrectionRequests, requestCorrection } from "@/server/services/corrections";
 import { visibleSlip } from "@/server/visible";
@@ -10,14 +11,17 @@ export const GET = handler("user", ({ query, user }) => {
   });
 });
 
-/** Farm User: ask the Admin to correct a line on one of their farm's slips. */
+/** Farm User: ask the Admin to correct a line, add a missed item, or fix a Daily Report's counts on their farm's slip. */
 export const POST = handler("user", async ({ body, user }) => {
   const b = await body();
   const slip = await visibleSlip(user, String(b.slipId ?? ""), { ownOnly: true });
   return requestCorrection({
     slipId: slip.id,
-    lineIndex: Number(b.lineIndex),
-    requestedQty: Number(b.requestedQty),
+    lineIndex: b.lineIndex === undefined || b.lineIndex === null ? undefined : Number(b.lineIndex),
+    requestedQty: b.requestedQty === undefined || b.requestedQty === null ? undefined : Number(b.requestedQty),
+    itemId: typeof b.itemId === "string" ? b.itemId : undefined,
+    bags: b.bags === undefined || b.bags === null ? undefined : Number(b.bags),
+    counts: b.counts && typeof b.counts === "object" ? (b.counts as DrCounts) : undefined,
     reason: String(b.reason ?? ""),
     requestedBy: user.name,
   });

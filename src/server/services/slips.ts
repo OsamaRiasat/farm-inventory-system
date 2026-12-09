@@ -9,7 +9,7 @@ import type { SlipFilters } from "@/lib/api/types";
 import { nowStamp } from "@/lib/dates";
 import { slipDeltas } from "@/lib/slip-rules";
 import { feedBagsOnly } from "@/lib/validation";
-import type { AuditEntry, DR, IGP, OGP, SIS, Slip, Transfer } from "@/types/domain";
+import type { AuditEntry, DR, DrCounts, IGP, OGP, SIS, Slip, Transfer } from "@/types/domain";
 import type { Prisma } from "@/generated/prisma/client";
 import { db, type Tx } from "../db";
 import { slipInclude, toSlip } from "../mappers";
@@ -162,8 +162,21 @@ async function itemIdByName(tx: Tx, name: string) {
   return rows[0].id;
 }
 
-/** A Daily Report's stock lines, in this order, skipping counts of 0. */
-async function drLines(tx: Tx, counts: [string, number][]) {
+/**
+ * A Daily Report's stock lines from its counts, in this order, skipping counts of 0: Eggs (what is left after
+ * Hatching, Market and Discarded), then Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray, Eggs Box.
+ * Used on save and (T09) when the Admin corrects the counts.
+ */
+export async function drLines(tx: Tx, v: DrCounts) {
+  const counts: [string, number][] = [
+    [EGGS_ITEM_NAME, eggsToStock(v)],
+    [HATCHING_EGGS_ITEM_NAME, v.hatchingEggs],
+    [MARKET_EGGS_ITEM_NAME, v.marketEggs],
+    [DISCARDED_EGGS_ITEM_NAME, v.discardedEggs],
+    [GATTA_TRAY_ITEM_NAME, v.gattaTray],
+    [PLASTIC_TRAY_ITEM_NAME, v.plasticTray],
+    [EGGS_BOX_ITEM_NAME, v.eggsBox],
+  ];
   const lines: { itemId: string; qty: number }[] = [];
   for (const [name, qty] of counts) if (qty > 0) lines.push({ itemId: await itemIdByName(tx, name), qty });
   return lines;
@@ -189,7 +202,6 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
           })
         : null;
     const v = parse(drSchema({ ...rules, reportOn: (d) => (existing && d === date ? existing.paperNo || existing.no : undefined) }), input);
-    const eggs = eggsToStock(v);
     const slip: DR = {
       ...(await base(tx, v, "DR", opts)),
       type: "DR",
@@ -200,15 +212,7 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
       gattaTray: v.gattaTray,
       plasticTray: v.plasticTray,
       eggsBox: v.eggsBox,
-      lines: await drLines(tx, [
-        [EGGS_ITEM_NAME, eggs],
-        [HATCHING_EGGS_ITEM_NAME, v.hatchingEggs],
-        [MARKET_EGGS_ITEM_NAME, v.marketEggs],
-        [DISCARDED_EGGS_ITEM_NAME, v.discardedEggs],
-        [GATTA_TRAY_ITEM_NAME, v.gattaTray],
-        [PLASTIC_TRAY_ITEM_NAME, v.plasticTray],
-        [EGGS_BOX_ITEM_NAME, v.eggsBox],
-      ]),
+      lines: await drLines(tx, v),
       remarks: v.remarks || undefined,
     };
     return (await commitSlip(tx, slip, v.idempotencyKey, opts)) as DR;

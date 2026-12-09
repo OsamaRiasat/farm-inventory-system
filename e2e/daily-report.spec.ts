@@ -85,7 +85,7 @@ test("Daily Report: Hatching + Market + Discarded over Total shows red at once a
   expect(await stock(farmId, "eggs")).toBe(0);
 });
 
-test("Admin: Daily Report in the type filter, detail shows every field + eggs to stock, no Correct; print", async ({ page }) => {
+test("Admin: Daily Report in the type filter, detail shows every field + eggs to stock, Correct (T09); print", async ({ page }) => {
   const farmId = await testFarm();
   const paperNo = `DR-${Date.now().toString().slice(-7)}`;
   const slip = await saveDR({
@@ -118,7 +118,7 @@ test("Admin: Daily Report in the type filter, detail shows every field + eggs to
     await expect(body.locator("tr").filter({ has: page.getByText(label, { exact: true }) }).locator("td").last()).toHaveText(n);
   }
   await expect(body).toContainText("Admin view test");
-  await expect(page.getByRole("button", { name: /Correct/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Correct/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Cancel slip/ })).toBeVisible();
 
   await page.goto(`/print/${encodeURIComponent(slip.id)}`);

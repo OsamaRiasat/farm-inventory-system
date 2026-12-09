@@ -3,47 +3,100 @@
 import { PencilLine } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Bi } from "@/components/layout/bi";
+import { useCurrentFarm } from "@/components/layout/farm-gate";
+import { ItemPicker } from "@/components/slip/item-picker";
 import { QtyInput } from "@/components/slip/qty-input";
+import { DR_COUNTS, drCountsSchema, type DrCount } from "@/features/daily-report/schema";
 import { api, ApiError } from "@/lib/api";
+import type { CorrectionRequestInput } from "@/lib/api/types";
 import { useApiMutation } from "@/lib/api/queries";
 import { fmtQty, parseQty } from "@/lib/format";
-import { t, type MsgId } from "@/lib/i18n";
-import { useCurrentFarm } from "@/components/layout/farm-gate";
-import type { Item, Slip } from "@/types/domain";
+import { t, type MsgId, type MsgValues } from "@/lib/i18n";
+import { enterToNext } from "@/lib/keyboard/focus";
+import { toFieldErrors } from "@/lib/validation";
+import type { DrCounts, Item, Slip } from "@/types/domain";
 import { lineQty } from "./util";
 
-/** F7 — the Farm User can't change a saved slip; they ask the Accounts Admin, with the right quantity and a reason. */
+type Mode = "qty" | "add";
+
+/**
+ * F7 — the Farm User can't change a saved slip; they ask the Accounts Admin with a reason: a line's right quantity,
+ * a missed item (T09), or — on a Daily Report — the right counts (T09).
+ */
 export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; items: Map<string, Item>; onSent: () => void }) {
   const { userName } = useCurrentFarm();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const firstRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const isDr = slip.type === "DR";
+  // A received transfer's IGP can only hold what the OGP sent; a slip with no lines can only get a new one.
+  const canAdd = !isDr && !(slip.type === "IGP" && slip.transferId);
+  const [mode, setMode] = useState<Mode>(slip.lines.length === 0 && canAdd ? "add" : "qty");
   const [line, setLine] = useState(0);
   const [qty, setQty] = useState("");
+  const [newItem, setNewItem] = useState<Item | null>(null);
+  const [bags, setBags] = useState("");
+  const [counts, setCounts] = useState<Record<DrCount, string>>(() => startCounts(slip));
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<MsgId | null>(null);
+  const [error, setError] = useState<{ id: MsgId; values?: MsgValues } | null>(null);
   const mutation = useApiMutation(api.requestCorrection);
 
-  if (slip.lines.length === 0) return null;
-  const item = items.get(slip.lines[line]?.itemId ?? "");
+  if (!isDr && slip.lines.length === 0 && !canAdd) return null;
+  const item = mode === "add" ? newItem : items.get(slip.lines[line]?.itemId ?? "");
+  const onSlip = new Set(slip.lines.map((l) => l.itemId));
+
+  function reset() {
+    setQty("");
+    setNewItem(null);
+    setBags("");
+    setReason("");
+    setCounts(startCounts(slip));
+    setError(null);
+  }
+
+  function open() {
+    dialogRef.current?.showModal();
+    // autoFocus does nothing in a <dialog> opened later.
+    (firstRef.current ?? dialogRef.current?.querySelector<HTMLElement>("select, input"))?.focus();
+  }
 
   async function send() {
-    const requestedQty = parseQty(qty);
-    if (requestedQty === null) return setError("err.qtyAboveZero");
-    if (!reason.trim()) return setError("err.enterReason");
+    let input: CorrectionRequestInput;
+    if (isDr) {
+      const parsed = Object.fromEntries(DR_COUNTS.map((k) => [k, counts[k].trim() === "" ? NaN : Number(counts[k])])) as DrCounts;
+      const result = drCountsSchema.safeParse(parsed);
+      if (!result.success) {
+        const e = toFieldErrors(result.error)[0];
+        return setError({ id: e.id, values: e.values });
+      }
+      if (DR_COUNTS.every((k) => result.data[k] === slip[k])) return setError({ id: "detail.noChange" });
+      input = { slipId: slip.id, counts: result.data, reason, requestedBy: userName };
+    } else if (mode === "add") {
+      if (!newItem) return setError({ id: "err.pickItem" });
+      const requestedQty = parseQty(qty);
+      if (requestedQty === null || requestedQty <= 0) return setError({ id: "err.qtyAboveZero" });
+      const b = newItem.isFeed ? parseQty(bags) : undefined;
+      if (newItem.isFeed && (b === null || b === undefined || b < 1)) return setError({ id: "err.bagsRequired" });
+      input = { slipId: slip.id, itemId: newItem.id, requestedQty, ...(newItem.isFeed ? { bags: b ?? 0 } : {}), reason, requestedBy: userName };
+    } else {
+      const requestedQty = parseQty(qty);
+      if (requestedQty === null) return setError({ id: "err.qtyAboveZero" });
+      input = { slipId: slip.id, lineIndex: line, requestedQty, reason, requestedBy: userName };
+    }
+    if (!reason.trim()) return setError({ id: "err.enterReason" });
     try {
-      await mutation.mutateAsync({ slipId: slip.id, lineIndex: line, requestedQty, reason, requestedBy: userName });
+      await mutation.mutateAsync(input);
       dialogRef.current?.close();
-      setQty("");
-      setReason("");
+      reset();
       onSent();
     } catch (e) {
-      setError(e instanceof ApiError ? e.id : "err.notSaved");
+      setError(e instanceof ApiError ? { id: e.id, values: e.values } : { id: "err.notSaved" });
     }
   }
 
   return (
     <>
-      <button type="button" className="btn" onClick={() => dialogRef.current?.showModal()}>
+      <button type="button" className="btn" onClick={open}>
         <PencilLine size={18} aria-hidden />
         <Bi id="detail.requestCorrection" inline />
       </button>
@@ -51,6 +104,7 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
         <form
           method="dialog"
           className="flex flex-col gap-3 p-4"
+          onKeyDown={enterToNext}
           onSubmit={(e) => {
             e.preventDefault();
             void send();
@@ -59,27 +113,117 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
           <h2 id={titleId} className="text-lg font-semibold">
             <Bi id="detail.requestCorrection" />
           </h2>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            <Bi id="detail.line" />
-            <select className="input" value={line} onChange={(e) => setLine(Number(e.target.value))} autoFocus>
-              {slip.lines.map((l, i) => (
-                <option key={i} value={i}>
-                  {i + 1}. {items.get(l.itemId)?.name} — {fmtQty(lineQty(slip, i))}
-                </option>
+
+          {isDr ? (
+            <div className="grid grid-cols-2 gap-3">
+              {DR_COUNTS.map((k, i) => (
+                <label key={k} className="flex flex-col gap-1 text-sm font-medium">
+                  <Bi id={`dr.${k}`} />
+                  <input
+                    ref={i === 0 ? (el) => void (firstRef.current = el) : undefined}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="input input-num"
+                    value={counts[k]}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/[^\d]/g, "");
+                      setCounts((c) => ({ ...c, [k]: v }));
+                      setError(null);
+                    }}
+                  />
+                  <span className="num text-xs text-muted">
+                    <Bi id="detail.currentQty" inline />: {fmtQty(slip[k])}
+                  </span>
+                </label>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            <Bi id="detail.newQty" />
-            <QtyInput
-              value={qty}
-              onChange={(v) => {
-                setQty(v);
-                setError(null);
-              }}
-              suffix={item ? t(`unit.${item.unit}`).en : undefined}
-            />
-          </label>
+            </div>
+          ) : (
+            <>
+              {canAdd && slip.lines.length > 0 && (
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("detail.requestCorrection").en}>
+                  {(["qty", "add"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m}
+                      className={mode === m ? "btn btn-primary" : "btn"}
+                      onClick={() => {
+                        setMode(m);
+                        setQty("");
+                        setError(null);
+                      }}
+                    >
+                      <Bi id={m === "qty" ? "detail.changeQty" : "detail.addItem"} inline />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {mode === "qty" ? (
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  <Bi id="detail.line" />
+                  <select
+                    ref={(el) => void (firstRef.current = el)}
+                    className="input"
+                    value={line}
+                    onChange={(e) => setLine(Number(e.target.value))}
+                  >
+                    {slip.lines.map((l, i) => (
+                      <option key={i} value={i}>
+                        {i + 1}. {items.get(l.itemId)?.name} — {fmtQty(lineQty(slip, i))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="flex flex-col gap-1 text-sm font-medium">
+                  <span id={`${titleId}-item`}>
+                    <Bi id="line.item" />
+                  </span>
+                  <ItemPicker
+                    name="add.item"
+                    item={newItem}
+                    onPick={(i) => {
+                      setNewItem(i);
+                      setError(null);
+                    }}
+                    farmId={slip.farmId}
+                    labelledBy={`${titleId}-item`}
+                    filter={(i) => i.active && !onSlip.has(i.id)}
+                  />
+                </div>
+              )}
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                <Bi id={mode === "add" ? "line.qty" : "detail.newQty"} />
+                <QtyInput
+                  value={qty}
+                  onChange={(v) => {
+                    setQty(v);
+                    setError(null);
+                  }}
+                  suffix={item ? t(`unit.${item.unit}`).en : undefined}
+                />
+              </label>
+              {mode === "add" && newItem?.isFeed && (
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  <Bi id="line.bags" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="input input-num"
+                    value={bags}
+                    onChange={(e) => {
+                      setBags(e.target.value.replace(/[^\d]/g, ""));
+                      setError(null);
+                    }}
+                  />
+                </label>
+              )}
+            </>
+          )}
+
           <label className="flex flex-col gap-1 text-sm font-medium">
             <Bi id="detail.reason" />
             <textarea
@@ -95,7 +239,7 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
           </label>
           {error && (
             <p role="alert" className="text-sm font-medium text-danger">
-              <Bi id={error} inline />
+              <Bi id={error.id} values={error.values} inline />
             </p>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -110,4 +254,8 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
       </dialog>
     </>
   );
+}
+
+function startCounts(slip: Slip): Record<DrCount, string> {
+  return Object.fromEntries(DR_COUNTS.map((k) => [k, slip.type === "DR" ? String(slip[k]) : ""])) as Record<DrCount, string>;
 }

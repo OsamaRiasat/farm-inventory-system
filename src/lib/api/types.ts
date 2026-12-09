@@ -1,5 +1,5 @@
 import type { MsgId } from "@/lib/i18n";
-import type { Movement, OGP, IGP, Slip, SlipStatus, SlipType, Transfer, Unit } from "@/types/domain";
+import type { DrCounts, Movement, OGP, IGP, Slip, SlipStatus, SlipType, Transfer, Unit } from "@/types/domain";
 
 // API-only shapes (filters, results). Domain shapes live in src/types/domain.ts.
 
@@ -55,16 +55,24 @@ export type CorrectionInput = {
   slipId: string;
   /** New quantity per line index: IGP → Qty Actual Received, OGP / SIS → Qty. Feed lines may also change Bags. */
   lines: { index: number; qty: number; bags?: number }[];
+  /** T09: missed items added as new lines (IGP: Qty As Per Challan = Qty Received = qty). Not on a Daily Report. */
+  add?: { itemId: string; qty: number; bags?: number }[];
+  /** T09: Daily Report only — the right counts; its Eggs / Hatching Eggs lines are worked out again. */
+  counts?: DrCounts;
   reason: string;
   by: string;
   /** The farm's request this correction answers, if any. */
   requestId?: string;
 };
 
+/** One of: a line's right quantity (lineIndex + requestedQty), a missed item (itemId + requestedQty (+ bags)), or Daily Report counts. */
 export type CorrectionRequestInput = {
   slipId: string;
-  lineIndex: number;
-  requestedQty: number;
+  lineIndex?: number;
+  requestedQty?: number;
+  itemId?: string;
+  bags?: number;
+  counts?: DrCounts;
   reason: string;
   requestedBy: string;
 };

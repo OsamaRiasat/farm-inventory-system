@@ -154,7 +154,7 @@ test("farm stock: items at 0 stay hidden until searched for or asked for (1,947 
   await expect(rows.first()).not.toHaveClass(/opacity/);
 
   await page.locator("[data-search]").fill("Genrator 800KVA");
-  await expect(rows.first()).toContainText("Generator Items"); // no Urdu name yet: the category shows instead
+  await expect(rows.first()).toContainText("جنریٹر 800 کے وی اے"); // every item has its Urdu name (9 Dec 2026)
   await page.locator("[data-search]").fill("");
   await showZero.click();
   // Every active item (1,947 seeded, plus any an approved item request added meanwhile — client #30 test).

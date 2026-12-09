@@ -3,6 +3,7 @@
 
 import type { Prisma } from "@/generated/prisma/client";
 import type {
+  DrCounts,
   AuditEntry,
   CorrectionRequest,
   DR,
@@ -317,8 +318,12 @@ export function toCorrection(r: Prisma.CorrectionRequestModel): CorrectionReques
     id: r.id,
     slipId: r.slipId,
     farmId: r.farmId,
-    lineIndex: r.lineIndex,
-    requestedQty: r.requestedQty,
+    kind: r.kind,
+    lineIndex: opt(r.lineIndex),
+    requestedQty: opt(r.requestedQty),
+    itemId: opt(r.itemId),
+    bags: opt(r.bags),
+    drCounts: r.drCounts ? (r.drCounts as DrCounts) : undefined,
     reason: r.reason,
     requestedBy: r.requestedBy,
     at: r.at,

@@ -1,13 +1,14 @@
 // Admin corrections and cancellations, farm correction requests. Nothing is deleted: a correction is a new
 // slip ("-C1") pointing to the original, and stock moves by the difference only.
 
+import { DR_COUNTS, drCountsSchema } from "@/features/daily-report/schema";
 import { ApiError } from "@/lib/api/errors";
 import type { CorrectionInput, CorrectionRequestInput } from "@/lib/api/types";
 import { nowStamp } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
 import { lineSummary, returnedPerLine, round3, slipDeltas, transferIdOf } from "@/lib/slip-rules";
-import type { CorrectionRequest, Slip } from "@/types/domain";
-import { db } from "../db";
+import type { CorrectionRequest, DrCounts, Slip } from "@/types/domain";
+import { db, type Tx } from "../db";
 import { toCorrection } from "../mappers";
 import {
   addMovements,
@@ -18,10 +19,12 @@ import {
   getTransfer,
   inTx,
   insertSlip,
+  parse,
   returnsOf,
   withFarmLock,
   type SaveOpts,
 } from "../repo";
+import { drLines } from "./slips";
 
 /** The slip's farm and, for a transfer's gate pass, the farm at the other end. */
 async function farmsOfSlip(slipId: string) {
@@ -32,13 +35,39 @@ async function farmsOfSlip(slipId: string) {
   return [slip.farmId, t?.fromFarmId, t?.toFarmId];
 }
 
-/** Admin correction: a new slip with the right quantities; stock moves by the difference only. */
+/** Stock change per item from `before` to `after` (lines may be added, or a Daily Report's lines change). */
+function itemDiff(before: Slip, after: Slip) {
+  const totals = new Map<string, number>();
+  for (const { itemId, delta } of slipDeltas(after)) totals.set(itemId, round3((totals.get(itemId) ?? 0) + delta));
+  for (const { itemId, delta } of slipDeltas(before)) totals.set(itemId, round3((totals.get(itemId) ?? 0) - delta));
+  return [...totals].map(([itemId, delta]) => ({ itemId, delta }));
+}
+
+/** A missed item can go on the slip: it exists, is Active, isn't on the slip yet, and the slip can take new lines. */
+async function checkAddable(tx: Tx, slip: Slip, itemId: string, qty: number, bags: number | undefined) {
+  if (slip.type === "DR") throw new ApiError("err.drNoAdd");
+  // A received transfer's IGP holds exactly what the OGP sent.
+  if (slip.type === "IGP" && slip.transferId) throw new ApiError("err.addNotOnTransfer");
+  const item = await tx.item.findUnique({ where: { id: itemId } });
+  if (!item) throw new ApiError("err.notFound");
+  if (!item.active) throw new ApiError("err.itemInactive", { item: item.name });
+  if (slip.lines.some((l) => l.itemId === itemId)) throw new ApiError("err.itemOnSlip", { item: item.name });
+  if (!(qty > 0)) throw new ApiError("err.qtyAboveZero");
+  if (item.isFeed) {
+    if (bags === undefined || bags < 1) throw new ApiError("err.bagsRequired");
+    if (!Number.isInteger(bags)) throw new ApiError("err.bagsWhole");
+  }
+  return item;
+}
+
+/**
+ * Admin correction: a new slip with the right quantities, missed items added as new lines (T09), or a Daily Report's
+ * right counts (T09); stock moves by the difference only.
+ */
 export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): Promise<Slip> {
   return withFarmLock(await farmsOfSlip(input.slipId), async (tx) => {
     const original = await getSlip(tx, input.slipId);
     if (original.status !== "saved") throw new ApiError("err.alreadyClosed");
-    // Daily Report: its one line is worked out from the counts, so a quantity can't be corrected — cancel and re-enter.
-    if (original.type === "DR") throw new ApiError("err.drNoCorrection");
     if (!input.reason.trim()) throw new ApiError("err.enterReason");
     if (original.type === "OGP" && original.transferId) {
       const transfer = await getTransfer(tx, original.transferId);
@@ -46,25 +75,42 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
     }
 
     const corrected = structuredClone(original) as Slip;
-    const feed = await tx.item.findMany({ where: { id: { in: corrected.lines.map((l) => l.itemId) }, isFeed: true }, select: { id: true } });
-    const feedIds = new Set(feed.map((i) => i.id));
-    for (const { index, qty, bags } of input.lines) {
-      const line = corrected.lines[index];
-      if (!line || qty < 0 || (corrected.type !== "IGP" && qty === 0)) throw new ApiError("err.qtyAboveZero");
-      // Feed lines carry Bags next to the KG (client #26); a correction may fix them too.
-      if (bags !== undefined && feedIds.has(line.itemId)) {
-        if (!Number.isInteger(bags)) throw new ApiError("err.bagsWhole");
-        if (bags < 1 && qty > 0) throw new ApiError("err.bagsRequired");
-        line.bags = bags > 0 ? bags : undefined;
-      }
-      if ("qtyReceived" in line) {
-        if (qty > line.qtyChallan && transferIdOf(corrected)) {
-          throw new ApiError("err.cannotReceiveMore", { n: fmtQty(line.qtyChallan) });
+    if (corrected.type === "DR") {
+      // Daily Report: the counts change; its Eggs / Hatching Eggs lines are worked out again, as on save.
+      if (!input.counts) throw new ApiError("detail.noChange");
+      const counts = parse(drCountsSchema, input.counts);
+      if (DR_COUNTS.every((k) => counts[k] === corrected[k])) throw new ApiError("detail.noChange");
+      Object.assign(corrected, counts);
+      corrected.lines = await drLines(tx, counts);
+    } else {
+      const feed = await tx.item.findMany({ where: { id: { in: corrected.lines.map((l) => l.itemId) }, isFeed: true }, select: { id: true } });
+      const feedIds = new Set(feed.map((i) => i.id));
+      for (const { index, qty, bags } of input.lines) {
+        const line = corrected.lines[index];
+        if (!line || qty < 0 || (corrected.type !== "IGP" && qty === 0)) throw new ApiError("err.qtyAboveZero");
+        // Feed lines carry Bags next to the KG (client #26); a correction may fix them too.
+        if (bags !== undefined && feedIds.has(line.itemId)) {
+          if (!Number.isInteger(bags)) throw new ApiError("err.bagsWhole");
+          if (bags < 1 && qty > 0) throw new ApiError("err.bagsRequired");
+          line.bags = bags > 0 ? bags : undefined;
         }
-        line.qtyReceived = qty;
-      } else {
-        line.qty = qty;
+        if ("qtyReceived" in line) {
+          if (qty > line.qtyChallan && transferIdOf(corrected)) {
+            throw new ApiError("err.cannotReceiveMore", { n: fmtQty(line.qtyChallan) });
+          }
+          line.qtyReceived = qty;
+        } else {
+          line.qty = qty;
+        }
       }
+      // T09: missed items, as new lines at the end (existing line numbers, and SIS returns that point at them, stay).
+      for (const add of input.add ?? []) {
+        const item = await checkAddable(tx, corrected, add.itemId, add.qty, add.bags);
+        const bags = item.isFeed ? add.bags : undefined;
+        if (corrected.type === "IGP") corrected.lines.push({ itemId: item.id, qtyChallan: add.qty, qtyReceived: add.qty, bags });
+        else corrected.lines.push({ itemId: item.id, qty: add.qty, bags });
+      }
+      if (input.lines.length === 0 && !input.add?.length) throw new ApiError("detail.noChange");
     }
 
     if (corrected.type === "SIS") {
@@ -75,9 +121,7 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
       }
     }
 
-    const before = slipDeltas(original);
-    const after = slipDeltas(corrected);
-    const deltas = after.map((a, i) => ({ itemId: a.itemId, delta: a.delta - (before[i]?.delta ?? 0) }));
+    const deltas = itemDiff(original, corrected);
     await assertNotNegative(tx, original.farmId, deltas);
 
     const count = (await chain(tx, original)).length;
@@ -168,20 +212,33 @@ export async function cancelSlip(input: { slipId: string; reason: string; by: st
   });
 }
 
+/** Farm asks the Admin: a line's right quantity, a missed item (T09), or a Daily Report's right counts (T09). */
 export function requestCorrection(input: CorrectionRequestInput, opts: SaveOpts = {}): Promise<CorrectionRequest> {
   return inTx(async (tx) => {
     const slip = await getSlip(tx, input.slipId);
-    if (slip.type === "DR") throw new ApiError("err.drNoCorrection");
-    if (!slip.lines[input.lineIndex]) throw new ApiError("err.notFound");
+    if (slip.status !== "saved") throw new ApiError("err.alreadyClosed");
     if (!input.reason.trim()) throw new ApiError("err.enterReason");
-    if (!(input.requestedQty >= 0)) throw new ApiError("err.required");
+    let data: { kind: "qty" | "add" | "dr"; lineIndex?: number; requestedQty?: number; itemId?: string; bags?: number; drCounts?: DrCounts };
+    if (slip.type === "DR") {
+      if (!input.counts) throw new ApiError("err.required");
+      const counts = parse(drCountsSchema, input.counts);
+      if (DR_COUNTS.every((k) => counts[k] === slip[k])) throw new ApiError("detail.noChange");
+      data = { kind: "dr", drCounts: counts };
+    } else if (input.itemId) {
+      const qty = input.requestedQty ?? NaN;
+      const item = await checkAddable(tx, slip, input.itemId, qty, input.bags);
+      data = { kind: "add", itemId: item.id, requestedQty: qty, bags: item.isFeed ? input.bags : undefined };
+    } else {
+      if (input.lineIndex === undefined || !slip.lines[input.lineIndex]) throw new ApiError("err.notFound");
+      if (!((input.requestedQty ?? NaN) >= 0)) throw new ApiError("err.required");
+      data = { kind: "qty", lineIndex: input.lineIndex, requestedQty: input.requestedQty };
+    }
     const row = await tx.correctionRequest.create({
       data: {
         id: `cr-${crypto.randomUUID()}`,
         slipId: slip.id,
         farmId: slip.farmId,
-        lineIndex: input.lineIndex,
-        requestedQty: input.requestedQty,
+        ...data,
         reason: input.reason.trim(),
         requestedBy: input.requestedBy,
         at: opts.at ?? nowStamp(),
