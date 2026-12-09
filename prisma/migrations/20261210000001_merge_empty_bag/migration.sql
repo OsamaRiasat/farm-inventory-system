@@ -2,7 +2,9 @@
 -- "Empty Bags" (No. 1034). Merge it the way duplicates were merged (T02): every row that points at No. 1971
 -- (slip lines, movements, SIS returns, stock counts, correction and item requests) moves onto No. 1034, so each
 -- farm's bag stock adds up in one item; then No. 1971 is deleted. One audit row. Does nothing if No. 1971 is gone.
--- Stops (nothing changed) if the two have different units. All in one transaction.
+-- Units: No. 1971 was made in BG, No. 1034 is QTY (Nos); the developer confirmed 1 BG of empty bags = 1 bag, so
+-- the quantities carry over one for one and No. 1034 stays QTY. Any other unit difference stops it (nothing
+-- changed). All in one transaction.
 
 BEGIN;
 
@@ -14,7 +16,7 @@ WHERE l."number" = 1971 AND lower(btrim(l."name")) = 'empty bag'
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM item_merge WHERE loser_unit <> winner_unit) THEN
+  IF EXISTS (SELECT 1 FROM item_merge WHERE loser_unit <> winner_unit AND NOT (loser_unit = 'BG' AND winner_unit = 'QTY')) THEN
     RAISE EXCEPTION 'Empty Bag (No. 1971) and Empty Bags (No. 1034) have different units — not merged';
   END IF;
 END $$;
@@ -36,7 +38,7 @@ INSERT INTO "AuditEntry" ("at", "user", "farmId", "action", "recordId", "recordN
 SELECT to_char(now() AT TIME ZONE 'Asia/Karachi', 'YYYY-MM-DD"T"HH24:MI:SS'), 'System', NULL, 'setup', w.id, w.name,
        l.name || ' · ' || l.unit || ' · ' || l.category || ' (No. ' || l.number || ')',
        w.name || ' · ' || w.unit || ' · ' || w.category || ' (No. ' || w.number || ')',
-       'Duplicate item merged (developer, 10 Dec 2026)'
+       'Duplicate item merged (developer, 10 Dec 2026); 1 BG = 1 bag'
 FROM item_merge m
 JOIN "Item" l ON l.id = m.loser
 JOIN "Item" w ON w.id = m.winner;

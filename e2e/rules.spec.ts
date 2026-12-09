@@ -874,7 +874,7 @@ test.describe.serial("Empty Bag (No. 1971 on live)", () => {
         for (const stmt of stmts) await tx.$executeRawUnsafe(stmt);
       });
     };
-    const stray = await db().item.create({ data: { id: key(), number: 99973, name: "Empty Bag", category: "Stock in Store", unit: "QTY", aliases: ["khali bori"] } });
+    const stray = await db().item.create({ data: { id: key(), number: 99973, name: "Empty Bag", category: "Stock in Store", unit: "BG", aliases: ["khali bori"] } });
     const farmId = await testFarm({ [BAGS]: 10 });
     const igp = await saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "M/s Test" }, lines: [{ itemId: stray.id, qtyChallan: 20, qtyReceived: 20 }] });
     expect(await stock(farmId, stray.id)).toBe(20);
@@ -882,6 +882,8 @@ test.describe.serial("Empty Bag (No. 1971 on live)", () => {
     expect(await db().item.findUnique({ where: { id: stray.id } })).toBeNull();
     expect(await stock(farmId, BAGS)).toBe(30);
     expect((await getSlipById(igp.id)).lines[0].itemId).toBe(BAGS);
+    // Live made it in BG; 1 BG = 1 bag, so the 20 carry over as 20 Nos and Empty Bags stays QTY.
+    expect((await db().item.findUnique({ where: { id: BAGS } }))?.unit).toBe("QTY");
     expect((await db().item.findUnique({ where: { id: BAGS } }))?.aliases).toEqual(expect.arrayContaining(["khali bori", "empty bag"]));
     const audits = () => db().auditEntry.count({ where: { recordId: BAGS, reason: { contains: "10 Dec 2026" } } });
     expect(await audits()).toBe(1);
