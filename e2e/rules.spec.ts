@@ -828,31 +828,65 @@ test("Correct a Daily Report's date: refused onto another report's date; the old
 
 // ── Empty Bags on the Daily Report (10 Dec 2026) ──
 
-test("Empty Bags migration: removes the stray never-used \"Empty Bag\", keeps a used one; re-runs as nothing", async () => {
-  const fs = await import("node:fs");
-  // The live stray is No. 1971; here that is Eggs, so the test runs the same SQL on a stand-in number.
-  const sql = fs
-    .readFileSync("prisma/migrations/20261210000000_dr_empty_bags/migration.sql", "utf8")
-    .replace('"number" = 1971', '"number" IN (99971, 99972)');
-  const run = async () => {
-    const delete_ = sql.slice(sql.indexOf("BEGIN;") + "BEGIN;".length, sql.indexOf("COMMIT;"));
-    await db().$transaction(async (tx) => {
-      for (const stmt of delete_.replace(/^--.*$/gm, "").split(";").map((x) => x.trim()).filter(Boolean)) await tx.$executeRawUnsafe(stmt);
-    });
-  };
-  // Never used → removed, with one audit row; running it again finds nothing.
-  const stray = await db().item.create({ data: { id: key(), number: 99971, name: "Empty Bag", category: "Stock in Store", unit: "QTY", aliases: [] } });
-  await run();
-  expect(await db().item.findUnique({ where: { id: stray.id } })).toBeNull();
-  expect(await db().auditEntry.count({ where: { recordId: stray.id, action: "delete_item" } })).toBe(1);
-  await run();
-  expect(await db().auditEntry.count({ where: { recordId: stray.id, action: "delete_item" } })).toBe(1);
-  // Used on a slip → kept (history is never deleted).
-  const used = await db().item.create({ data: { id: key(), number: 99972, name: " empty bag ", category: "Stock in Store", unit: "QTY", aliases: [] } });
-  const farmId = await testFarm();
-  await saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "M/s Test" }, lines: [{ itemId: used.id, qtyChallan: 2, qtyReceived: 2 }] });
-  await run();
-  expect(await db().item.findUnique({ where: { id: used.id } })).not.toBeNull();
-  // Empty Bags itself (No. 1034) is still there and protected.
-  expect((await db().item.findUnique({ where: { id: BAGS } }))?.number).toBe(1034);
+test.describe.serial("Empty Bag (No. 1971 on live)", () => {
+  test("Empty Bags migration: removes the stray never-used \"Empty Bag\", keeps a used one; re-runs as nothing", async () => {
+    const fs = await import("node:fs");
+    // The live stray is No. 1971; here that is Eggs, so the test runs the same SQL on a stand-in number.
+    const sql = fs
+      .readFileSync("prisma/migrations/20261210000000_dr_empty_bags/migration.sql", "utf8")
+      .replace('"number" = 1971', '"number" IN (99971, 99972)');
+    const run = async () => {
+      const delete_ = sql.slice(sql.indexOf("BEGIN;") + "BEGIN;".length, sql.indexOf("COMMIT;"));
+      await db().$transaction(async (tx) => {
+        for (const stmt of delete_.replace(/^--.*$/gm, "").split(";").map((x) => x.trim()).filter(Boolean)) await tx.$executeRawUnsafe(stmt);
+      });
+    };
+    // Never used → removed, with one audit row; running it again finds nothing.
+    const stray = await db().item.create({ data: { id: key(), number: 99971, name: "Empty Bag", category: "Stock in Store", unit: "QTY", aliases: [] } });
+    await run();
+    expect(await db().item.findUnique({ where: { id: stray.id } })).toBeNull();
+    expect(await db().auditEntry.count({ where: { recordId: stray.id, action: "delete_item" } })).toBe(1);
+    await run();
+    expect(await db().auditEntry.count({ where: { recordId: stray.id, action: "delete_item" } })).toBe(1);
+    // Used on a slip → kept (history is never deleted).
+    const used = await db().item.create({ data: { id: key(), number: 99972, name: " empty bag ", category: "Stock in Store", unit: "QTY", aliases: [] } });
+    const farmId = await testFarm();
+    await saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "M/s Test" }, lines: [{ itemId: used.id, qtyChallan: 2, qtyReceived: 2 }] });
+    await run();
+    expect(await db().item.findUnique({ where: { id: used.id } })).not.toBeNull();
+    // Out of the way of the merge test below (one item per name).
+    await db().item.update({ where: { id: used.id }, data: { name: `Used bag ${key()}` } });
+    // Empty Bags itself (No. 1034) is still there and protected.
+    expect((await db().item.findUnique({ where: { id: BAGS } }))?.number).toBe(1034);
+  });
+
+  test("Empty Bag merge: its slips and stock move onto Empty Bags No. 1034, then it is gone; re-runs as nothing", async () => {
+    const fs = await import("node:fs");
+    // Live: "Empty Bag" No. 1971 → "Empty Bags" No. 1034. Here 1971 is Eggs, so a stand-in No. is used for the stray.
+    const sql = fs
+      .readFileSync("prisma/migrations/20261210000001_merge_empty_bag/migration.sql", "utf8")
+      .replace('l."number" = 1971', 'l."number" = 99973');
+    const run = async () => {
+      const body = sql.slice(sql.indexOf("BEGIN;") + "BEGIN;".length, sql.indexOf("COMMIT;"));
+      // Statements are separated by a blank line (the DO block has ";" inside it).
+      const stmts = body.replace(/^--.*$/gm, "").split(/;[ \t]*\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+      await db().$transaction(async (tx) => {
+        for (const stmt of stmts) await tx.$executeRawUnsafe(stmt);
+      });
+    };
+    const stray = await db().item.create({ data: { id: key(), number: 99973, name: "Empty Bag", category: "Stock in Store", unit: "QTY", aliases: ["khali bori"] } });
+    const farmId = await testFarm({ [BAGS]: 10 });
+    const igp = await saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "M/s Test" }, lines: [{ itemId: stray.id, qtyChallan: 20, qtyReceived: 20 }] });
+    expect(await stock(farmId, stray.id)).toBe(20);
+    await run();
+    expect(await db().item.findUnique({ where: { id: stray.id } })).toBeNull();
+    expect(await stock(farmId, BAGS)).toBe(30);
+    expect((await getSlipById(igp.id)).lines[0].itemId).toBe(BAGS);
+    expect((await db().item.findUnique({ where: { id: BAGS } }))?.aliases).toEqual(expect.arrayContaining(["khali bori", "empty bag"]));
+    const audits = () => db().auditEntry.count({ where: { recordId: BAGS, reason: { contains: "10 Dec 2026" } } });
+    expect(await audits()).toBe(1);
+    await run();
+    expect(await audits()).toBe(1);
+    expect(await stock(farmId, BAGS)).toBe(30);
+  });
 });

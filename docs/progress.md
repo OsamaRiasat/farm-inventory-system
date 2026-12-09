@@ -128,6 +128,7 @@ Update this file at the end of each work session: what's done, what's next, deci
 - 2026-12-10 — **Daily Report: Empty Bags; stray "Empty Bag" removed** (developer)
   - New count `emptyBags` (Current Assets section of the form, slip view / print, Daily reports report, Correct / request correction via `DR_COUNTS`) → stock of the client's item No. 1034 "Empty Bags" (`gunny-bag`, stays in Stock in Store). Protected from delete.
   - Migration `20261210000000_dr_empty_bags`: column; fails if "Empty Bags" is missing on a database with items; deletes "Empty Bag" No. 1971 (added on live) only if never used, audit `delete_item` by System. Test runs the same SQL on stand-in numbers. 145 green.
+  - On live "Empty Bag" had 20 movements, so it stayed; developer chose merge: `20261210000001_merge_empty_bag` moves slip lines, movements, returns, counts, correction / item requests onto No. 1034, adds its name to the aliases, one audit row, deletes No. 1971 (stops if units differ).
 
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
