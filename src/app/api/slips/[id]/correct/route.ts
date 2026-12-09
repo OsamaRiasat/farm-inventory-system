@@ -8,6 +8,7 @@ export const POST = handler<{ id: string }>("admin", async ({ params, body, user
     slipId: params.id,
     lines: Array.isArray(b.lines) ? b.lines : [],
     add: Array.isArray(b.add) ? b.add : undefined,
+    remove: Array.isArray(b.remove) ? b.remove.map(Number) : undefined,
     counts: b.counts && typeof b.counts === "object" ? b.counts : undefined,
     reason: String(b.reason ?? ""),
     requestId: typeof b.requestId === "string" ? b.requestId : undefined,

@@ -489,13 +489,19 @@
   "err.addNotOnTransfer": "یہ آئی جی پی ٹرانسفر کی وصولی ہے — اس میں صرف وہی آئٹم ہو سکتے ہیں جو او جی پی میں بھیجے گئے",
   "err.itemInactive": "{item} غیر فعال ہے — پہلے اسے فعال کریں",
   "err.itemOnSlip": "{item} پہلے سے اس پرچی پر ہے — اس کی مقدار تبدیل کریں",
-  "detail.changeQty": "مقدار تبدیل کریں",
-  "detail.addItem": "رہ جانے والا آئٹم شامل کریں",
+  "detail.changeQty": "مقدار بدلیں",
+  "detail.addItem": "آئٹم شامل کریں",
   "detail.addLine": "لائن شامل کریں",
   "detail.removeLine": "لائن ہٹائیں",
   "detail.newLine": "نئی",
   "detail.requestOpenAdd": "درستگی کی درخواست: {item} {qty} شامل کریں ({reason})۔ اکاؤنٹس ایڈمن کا انتظار ہے۔",
   "detail.requestOpenDr": "درستگی کی درخواست: نئی گنتی ({reason})۔ اکاؤنٹس ایڈمن کا انتظار ہے۔",
   "detail.rightCount": "درست گنتی",
-  "corr.drCounts": "روزانہ رپورٹ کی گنتی"
+  "corr.drCounts": "روزانہ رپورٹ کی گنتی",
+  "detail.removeItem": "آئٹم ہٹائیں",
+  "detail.removed": "ہٹایا گیا",
+  "detail.undoRemove": "لائن رکھیں",
+  "detail.requestOpenRemove": "درستگی کی درخواست: لائن {line} {item} ہٹائیں ({reason})۔ اکاؤنٹس ایڈمن کا انتظار ہے۔",
+  "err.removeHasReturns": "اس پرچی پر سامان واپس آیا ہے — اس کی لائنیں نہیں ہٹائی جا سکتیں",
+  "err.removeLastLine": "پرچی پر کم از کم ایک لائن ضروری ہے — پوری پرچی منسوخ کریں"
 }

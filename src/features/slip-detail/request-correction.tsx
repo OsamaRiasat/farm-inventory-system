@@ -1,5 +1,6 @@
 "use client";
 
+import { clsx } from "clsx";
 import { PencilLine } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Bi } from "@/components/layout/bi";
@@ -17,11 +18,11 @@ import { toFieldErrors } from "@/lib/validation";
 import type { DrCounts, Item, Slip } from "@/types/domain";
 import { lineQty } from "./util";
 
-type Mode = "qty" | "add";
+type Mode = "qty" | "add" | "remove";
 
 /**
  * F7 — the Farm User can't change a saved slip; they ask the Accounts Admin with a reason: a line's right quantity,
- * a missed item (T09), or — on a Daily Report — the right counts (T09).
+ * a missed item (T09), a line to take off (T10), or — on a Daily Report — the right counts (T09).
  */
 export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; items: Map<string, Item>; onSent: () => void }) {
   const { userName } = useCurrentFarm();
@@ -31,6 +32,9 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
   const isDr = slip.type === "DR";
   // A received transfer's IGP can only hold what the OGP sent; a slip with no lines can only get a new one.
   const canAdd = !isDr && !(slip.type === "IGP" && slip.transferId);
+  // One line must stay on a slip; to drop everything, the slip is cancelled.
+  const canRemove = canAdd && slip.lines.length > 1;
+  const modes: Mode[] = ["qty", ...(canAdd ? (["add"] as const) : []), ...(canRemove ? (["remove"] as const) : [])];
   const [mode, setMode] = useState<Mode>(slip.lines.length === 0 && canAdd ? "add" : "qty");
   const [line, setLine] = useState(0);
   const [qty, setQty] = useState("");
@@ -78,6 +82,8 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
       const b = newItem.isFeed ? parseQty(bags) : undefined;
       if (newItem.isFeed && (b === null || b === undefined || b < 1)) return setError({ id: "err.bagsRequired" });
       input = { slipId: slip.id, itemId: newItem.id, requestedQty, ...(newItem.isFeed ? { bags: b ?? 0 } : {}), reason, requestedBy: userName };
+    } else if (mode === "remove") {
+      input = { slipId: slip.id, lineIndex: line, remove: true, reason, requestedBy: userName };
     } else {
       const requestedQty = parseQty(qty);
       if (requestedQty === null) return setError({ id: "err.qtyAboveZero" });
@@ -140,27 +146,27 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
             </div>
           ) : (
             <>
-              {canAdd && slip.lines.length > 0 && (
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("detail.requestCorrection").en}>
-                  {(["qty", "add"] as const).map((m) => (
+              {modes.length > 1 && slip.lines.length > 0 && (
+                <div className="flex gap-1" role="radiogroup" aria-label={t("detail.requestCorrection").en}>
+                  {modes.map((m) => (
                     <button
                       key={m}
                       type="button"
                       role="radio"
                       aria-checked={mode === m}
-                      className={mode === m ? "btn btn-primary" : "btn"}
+                      className={clsx("btn flex-1 px-2 text-sm", mode === m && "btn-primary")}
                       onClick={() => {
                         setMode(m);
                         setQty("");
                         setError(null);
                       }}
                     >
-                      <Bi id={m === "qty" ? "detail.changeQty" : "detail.addItem"} inline />
+                      <Bi id={m === "qty" ? "detail.changeQty" : m === "add" ? "detail.addItem" : "detail.removeItem"} inline />
                     </button>
                   ))}
                 </div>
               )}
-              {mode === "qty" ? (
+              {mode !== "add" ? (
                 <label className="flex flex-col gap-1 text-sm font-medium">
                   <Bi id="detail.line" />
                   <select
@@ -194,17 +200,19 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
                   />
                 </div>
               )}
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                <Bi id={mode === "add" ? "line.qty" : "detail.newQty"} />
-                <QtyInput
-                  value={qty}
-                  onChange={(v) => {
-                    setQty(v);
-                    setError(null);
-                  }}
-                  suffix={item ? t(`unit.${item.unit}`).en : undefined}
-                />
-              </label>
+              {mode !== "remove" && (
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  <Bi id={mode === "add" ? "line.qty" : "detail.newQty"} />
+                  <QtyInput
+                    value={qty}
+                    onChange={(v) => {
+                      setQty(v);
+                      setError(null);
+                    }}
+                    suffix={item ? t(`unit.${item.unit}`).en : undefined}
+                  />
+                </label>
+              )}
               {mode === "add" && newItem?.isFeed && (
                 <label className="flex flex-col gap-1 text-sm font-medium">
                   <Bi id="line.bags" />

@@ -171,6 +171,12 @@ function SlipDetailView({
               values={{ item: items.get(r.itemId ?? "")?.name ?? "", qty: fmtQty(r.requestedQty ?? 0), reason: r.reason }}
             />
           )}
+          {r.status === "open" && r.kind === "remove" && (
+            <Bi
+              id="detail.requestOpenRemove"
+              values={{ line: (r.lineIndex ?? 0) + 1, item: items.get(s.lines[r.lineIndex ?? 0]?.itemId ?? "")?.name ?? "", reason: r.reason }}
+            />
+          )}
           {r.status === "open" && r.kind === "dr" && <Bi id="detail.requestOpenDr" values={{ reason: r.reason }} />}
           {r.status === "rejected" && <Bi id="detail.requestRejected" values={{ note: r.note ?? "" }} />}
           {r.status === "approved" && <Bi id="detail.requestApproved" />}

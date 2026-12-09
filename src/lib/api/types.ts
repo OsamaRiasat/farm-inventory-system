@@ -57,6 +57,8 @@ export type CorrectionInput = {
   lines: { index: number; qty: number; bags?: number }[];
   /** T09: missed items added as new lines (IGP: Qty As Per Challan = Qty Received = qty). Not on a Daily Report. */
   add?: { itemId: string; qty: number; bags?: number }[];
+  /** T10: line indexes taken off the slip. Not on a Daily Report, a received transfer's IGP, or an SIS with returns. */
+  remove?: number[];
   /** T09: Daily Report only — the right counts; its Eggs / Hatching Eggs lines are worked out again. */
   counts?: DrCounts;
   reason: string;
@@ -65,10 +67,14 @@ export type CorrectionInput = {
   requestId?: string;
 };
 
-/** One of: a line's right quantity (lineIndex + requestedQty), a missed item (itemId + requestedQty (+ bags)), or Daily Report counts. */
+/**
+ * One of: a line's right quantity (lineIndex + requestedQty), a missed item (itemId + requestedQty (+ bags)),
+ * a line taken off (lineIndex + remove), or Daily Report counts.
+ */
 export type CorrectionRequestInput = {
   slipId: string;
   lineIndex?: number;
+  remove?: boolean;
   requestedQty?: number;
   itemId?: string;
   bags?: number;

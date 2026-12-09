@@ -60,9 +60,19 @@ async function checkAddable(tx: Tx, slip: Slip, itemId: string, qty: number, bag
   return item;
 }
 
+/** Lines can come off the slip (T10): not a received transfer's IGP, not an SIS with returns, and one line must stay. */
+async function checkRemovable(tx: Tx, slip: Slip, indices: number[]) {
+  if (slip.type === "DR") throw new ApiError("err.drNoAdd");
+  if (indices.some((i) => !slip.lines[i])) throw new ApiError("err.notFound");
+  if (slip.type === "IGP" && slip.transferId) throw new ApiError("err.addNotOnTransfer");
+  // SIS returns point at line numbers; taking a line out would move them.
+  if (slip.type === "SIS" && (await returnsOf(tx, slip)).some((r) => r.status === "saved")) throw new ApiError("err.removeHasReturns");
+  if (new Set(indices).size >= slip.lines.length) throw new ApiError("err.removeLastLine");
+}
+
 /**
- * Admin correction: a new slip with the right quantities, missed items added as new lines (T09), or a Daily Report's
- * right counts (T09); stock moves by the difference only.
+ * Admin correction: a new slip with the right quantities, missed items added as new lines (T09), lines taken off (T10),
+ * or a Daily Report's right counts (T09); stock moves by the difference only.
  */
 export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): Promise<Slip> {
   return withFarmLock(await farmsOfSlip(input.slipId), async (tx) => {
@@ -103,6 +113,19 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
           line.qty = qty;
         }
       }
+      if (corrected.type === "SIS") {
+        const returned = returnedPerLine(original, await returnsOf(tx, original));
+        for (const { index } of input.lines) {
+          const back = returned[index] ?? 0;
+          if (back > 0 && corrected.lines[index].qty < back) throw new ApiError("err.belowReturned", { n: fmtQty(back) });
+        }
+      }
+      // T10: lines taken off (a wrong item, or one entered twice).
+      const remove = [...new Set(input.remove ?? [])];
+      if (remove.length) {
+        await checkRemovable(tx, corrected, remove);
+        corrected.lines = corrected.lines.filter((_, i) => !remove.includes(i)) as typeof corrected.lines;
+      }
       // T09: missed items, as new lines at the end (existing line numbers, and SIS returns that point at them, stay).
       for (const add of input.add ?? []) {
         const item = await checkAddable(tx, corrected, add.itemId, add.qty, add.bags);
@@ -110,15 +133,7 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
         if (corrected.type === "IGP") corrected.lines.push({ itemId: item.id, qtyChallan: add.qty, qtyReceived: add.qty, bags });
         else corrected.lines.push({ itemId: item.id, qty: add.qty, bags });
       }
-      if (input.lines.length === 0 && !input.add?.length) throw new ApiError("detail.noChange");
-    }
-
-    if (corrected.type === "SIS") {
-      const returned = returnedPerLine(original, await returnsOf(tx, original));
-      for (const { index } of input.lines) {
-        const back = returned[index] ?? 0;
-        if (back > 0 && corrected.lines[index].qty < back) throw new ApiError("err.belowReturned", { n: fmtQty(back) });
-      }
+      if (input.lines.length === 0 && !input.add?.length && !remove.length) throw new ApiError("detail.noChange");
     }
 
     const deltas = itemDiff(original, corrected);
@@ -212,13 +227,13 @@ export async function cancelSlip(input: { slipId: string; reason: string; by: st
   });
 }
 
-/** Farm asks the Admin: a line's right quantity, a missed item (T09), or a Daily Report's right counts (T09). */
+/** Farm asks the Admin: a line's right quantity, a missed item (T09), a line off (T10), or a Daily Report's right counts (T09). */
 export function requestCorrection(input: CorrectionRequestInput, opts: SaveOpts = {}): Promise<CorrectionRequest> {
   return inTx(async (tx) => {
     const slip = await getSlip(tx, input.slipId);
     if (slip.status !== "saved") throw new ApiError("err.alreadyClosed");
     if (!input.reason.trim()) throw new ApiError("err.enterReason");
-    let data: { kind: "qty" | "add" | "dr"; lineIndex?: number; requestedQty?: number; itemId?: string; bags?: number; drCounts?: DrCounts };
+    let data: { kind: "qty" | "add" | "remove" | "dr"; lineIndex?: number; requestedQty?: number; itemId?: string; bags?: number; drCounts?: DrCounts };
     if (slip.type === "DR") {
       if (!input.counts) throw new ApiError("err.required");
       const counts = parse(drCountsSchema, input.counts);
@@ -228,6 +243,10 @@ export function requestCorrection(input: CorrectionRequestInput, opts: SaveOpts 
       const qty = input.requestedQty ?? NaN;
       const item = await checkAddable(tx, slip, input.itemId, qty, input.bags);
       data = { kind: "add", itemId: item.id, requestedQty: qty, bags: item.isFeed ? input.bags : undefined };
+    } else if (input.remove) {
+      if (input.lineIndex === undefined) throw new ApiError("err.notFound");
+      await checkRemovable(tx, slip, [input.lineIndex]);
+      data = { kind: "remove", lineIndex: input.lineIndex };
     } else {
       if (input.lineIndex === undefined || !slip.lines[input.lineIndex]) throw new ApiError("err.notFound");
       if (!((input.requestedQty ?? NaN) >= 0)) throw new ApiError("err.required");

@@ -489,13 +489,19 @@
   "err.addNotOnTransfer": "This IGP received a transfer — it can only hold what the OGP sent",
   "err.itemInactive": "{item} is Inactive — make it Active first",
   "err.itemOnSlip": "{item} is already on this slip — change its quantity instead",
-  "detail.changeQty": "Change a quantity",
-  "detail.addItem": "Add a missing item",
+  "detail.changeQty": "Change qty",
+  "detail.addItem": "Add item",
   "detail.addLine": "Add line",
   "detail.removeLine": "Remove line",
   "detail.newLine": "New",
   "detail.requestOpenAdd": "Correction requested: add {item} {qty} ({reason}). Waiting for the Accounts Admin.",
   "detail.requestOpenDr": "Correction requested: new counts ({reason}). Waiting for the Accounts Admin.",
   "detail.rightCount": "Right count",
-  "corr.drCounts": "Daily Report counts"
+  "corr.drCounts": "Daily Report counts",
+  "detail.removeItem": "Remove item",
+  "detail.removed": "Removed",
+  "detail.undoRemove": "Keep line",
+  "detail.requestOpenRemove": "Correction requested: remove line {line} {item} ({reason}). Waiting for the Accounts Admin.",
+  "err.removeHasReturns": "Items came back on this slip — its lines can't be taken off",
+  "err.removeLastLine": "A slip needs at least one line — cancel the slip instead"
 }

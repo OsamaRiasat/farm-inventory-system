@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { Plus, X } from "lucide-react";
+import { Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Bi } from "@/components/layout/bi";
 import { ItemPicker } from "@/components/slip/item-picker";
@@ -28,8 +28,8 @@ type Props = {
 type Err = { id: MsgId; values?: MsgValues } | null;
 
 /**
- * A3 Correct: the slip's lines with editable quantities and a required reason, showing before → after, and
- * (T09) "Add line" for a missed item. A Daily Report shows its counts instead. Saving creates a correction slip;
+ * A3 Correct: the slip's lines with editable quantities and a required reason, showing before → after, a bin to
+ * take a line off (T10) and (T09) "Add line" for a missed item. A Daily Report shows its counts instead. Saving creates a correction slip;
  * the original stays visible, marked corrected. Opened from A6 it is pre-filled with the farm's request.
  */
 export function CorrectPanel(props: Props) {
@@ -53,6 +53,11 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
       ? [{ key: 0, item: items.get(request.itemId ?? "") ?? null, qty: fmtQty(request.requestedQty ?? 0), bags: request.bags ? String(request.bags) : "" }]
       : [],
   );
+  // T10: lines taken off; a farm's "remove" request starts with its line marked.
+  const [removed, setRemoved] = useState<Set<number>>(
+    () => new Set(request?.kind === "remove" && request.lineIndex !== undefined ? [request.lineIndex] : []),
+  );
+  const fixedLines = slip.type === "IGP" && !!slip.transferId; // a received transfer's IGP holds what the OGP sent
   const nextKey = useRef(1);
   const focusAdded = useRef(false);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -70,6 +75,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
   }, [added.length]);
 
   const changes = slip.lines.flatMap((_, i) => {
+    if (removed.has(i)) return [];
     const next = parseQty(values[i]);
     const nextBags = isFeed(i) ? (parseQty(bags[i]) ?? 0) : bagsOf(i);
     if (next === null || (next === lineQty(slip, i) && nextBags === bagsOf(i))) return [];
@@ -92,13 +98,14 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
       if (a.item.isFeed && (b === null || b === undefined || b < 1)) return setError({ id: "err.bagsRequired" });
       add.push({ itemId: a.item.id, qty, ...(a.item.isFeed ? { bags: b ?? 0 } : {}) });
     }
-    if (changes.length === 0 && add.length === 0) return setError({ id: "detail.noChange" });
+    if (changes.length === 0 && add.length === 0 && removed.size === 0) return setError({ id: "detail.noChange" });
     if (!reason.trim()) return setError({ id: "err.enterReason" });
     try {
       const corrected = await mutation.mutateAsync({
         slipId: slip.id,
         lines: changes,
         ...(add.length ? { add } : {}),
+        ...(removed.size ? { remove: [...removed] } : {}),
         reason,
         by: ADMIN,
         requestId: request?.id,
@@ -147,36 +154,43 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                   <Bi id="line.bags" />
                 </th>
               )}
-              {added.length > 0 && <th />}
+              {!fixedLines && <th />}
             </tr>
           </thead>
           <tbody>
             {slip.lines.map((l, i) => {
               const item = items.get(l.itemId);
               const before = lineQty(slip, i);
-              const next = parseQty(values[i]);
+              const gone = removed.has(i);
+              const next = gone ? 0 : parseQty(values[i]);
               const diff = next === null ? 0 : next - before;
               return (
-                <tr key={i} className={clsx(diff !== 0 && "bg-primary-soft")}>
+                <tr key={i} className={clsx(gone ? "bg-danger-bg" : diff !== 0 && "bg-primary-soft")}>
                   <td className="num">{i + 1}</td>
-                  <td>{item?.name}</td>
+                  <td className={clsx(gone && "line-through")}>{item?.name}</td>
                   <td className="num text-right">{fmtQty(before)}</td>
                   <td className="w-40">
-                    <QtyInput
-                      value={values[i]}
-                      onChange={(v) => {
-                        setValues((vs) => vs.map((x, k) => (k === i ? v : x)));
-                        setError(null);
-                      }}
-                      suffix={item ? t(`unit.${item.unit}`).en : undefined}
-                      autoFocus={request?.kind !== "add" && i === (asked?.lineIndex ?? 0)}
-                      aria-label={`${i + 1}. ${item?.name ?? ""}`}
-                    />
+                    {gone ? (
+                      <span className="text-sm font-semibold text-danger">
+                        <Bi id="detail.removed" inline />
+                      </span>
+                    ) : (
+                      <QtyInput
+                        value={values[i]}
+                        onChange={(v) => {
+                          setValues((vs) => vs.map((x, k) => (k === i ? v : x)));
+                          setError(null);
+                        }}
+                        suffix={item ? t(`unit.${item.unit}`).en : undefined}
+                        autoFocus={(!request || request.kind === "qty") && i === (asked?.lineIndex ?? 0)}
+                        aria-label={`${i + 1}. ${item?.name ?? ""}`}
+                      />
+                    )}
                   </td>
                   <td className="num text-right font-semibold">{diff === 0 ? "" : `${diff > 0 ? "+" : ""}${fmtQty(diff)}`}</td>
                   {hasFeed && (
                     <td className="w-28">
-                      {isFeed(i) && (
+                      {isFeed(i) && !gone && (
                         <BagsInput
                           value={bags[i]}
                           onChange={(v) => {
@@ -188,7 +202,29 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                       )}
                     </td>
                   )}
-                  {added.length > 0 && <td />}
+                  {!fixedLines && (
+                    <td>
+                      {(gone || slip.lines.length - removed.size > 1) && (
+                        <button
+                          type="button"
+                          className="btn min-h-10 px-2"
+                          aria-label={`${t(gone ? "detail.undoRemove" : "detail.removeLine").en} ${i + 1}`}
+                          title={t(gone ? "detail.undoRemove" : "detail.removeLine").en}
+                          onClick={() => {
+                            setRemoved((r) => {
+                              const n = new Set(r);
+                              if (gone) n.delete(i);
+                              else n.add(i);
+                              return n;
+                            });
+                            setError(null);
+                          }}
+                        >
+                          {gone ? <Undo2 size={18} aria-hidden /> : <Trash2 size={18} aria-hidden />}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -245,7 +281,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
           </tbody>
         </table>
       </div>
-      {!(slip.type === "IGP" && slip.transferId) && (
+      {!fixedLines && (
         <div>
           <button
             type="button"

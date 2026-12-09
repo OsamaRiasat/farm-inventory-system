@@ -66,6 +66,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T07 | High | deployed | s-t07-dr | 2026-11-28 08:52 | a6a18d5 | pass 11-28 08:40 | Daily Report slip (DR) + Current Assets items | docs/plans/T07-daily-report.md | — |
 | T08 | Normal | deployed | s-t08-delete | 2026-12-03 06:55 | bc73f9c | — | Admin: delete items (one or many) — only never-used items | docs/plans/T08-delete-items.md | — |
 | T09 | High | deployed | s-t09-correct | 2026-12-09 14:33 | b18d5ff | — | Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts | docs/plans/T09-correct-add-item-dr.md | — |
+| T10 | High | worked | s-t10-remove | 2026-12-09 16:16 | — | — | Correct: remove a line (farm asks, Admin strikes it out) | docs/plans/T10-correct-remove-line.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -148,3 +149,6 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-09 14:27 · T09 · working → worked · by s-t09-correct · add line + DR counts, farm request kinds, migration columns-only; 135/135
 - 2026-12-09 14:31 · T09 · worked → committed · by s-t09-correct · commit b18d5ff · rebased on DR stock commits 38dd332/8afdbe7; drLines shared
 - 2026-12-09 14:33 · T09 · committed → deployed · by s-t09-correct · Vercel 2a7lms4qb Ready; migrate deploy on Neon ok (4 old requests → kind qty)
+- 2026-12-09 16:16 · T10 · added as pending (High) · Correct: remove a line (farm asks, Admin strikes it out)
+- 2026-12-09 16:16 · T10 · pending → working · by s-t10-remove
+- 2026-12-09 16:16 · T10 · working → worked · by s-t10-remove · remove lines + farm request kind; compact 3-button choice; tests green

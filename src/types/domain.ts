@@ -176,15 +176,16 @@ export interface User {
 export type DrCounts = Pick<DR, "eggsReceived" | "hatchingEggs" | "marketEggs" | "discardedEggs" | "gattaTray" | "plasticTray" | "eggsBox">;
 
 /**
- * A farm asks the Admin to correct a saved slip (T09: three kinds).
+ * A farm asks the Admin to correct a saved slip (T09 / T10).
  * qty: line `lineIndex` should be `requestedQty`. add: a missed item `itemId`, `requestedQty` (+ `bags` for feed).
+ * remove: line `lineIndex` should come off.
  * dr: a Daily Report's counts should be `drCounts`.
  */
 export interface CorrectionRequest {
   id: string;
   slipId: string;
   farmId: string;
-  kind: "qty" | "add" | "dr";
+  kind: "qty" | "add" | "remove" | "dr";
   lineIndex?: number;
   requestedQty?: number;
   itemId?: string;

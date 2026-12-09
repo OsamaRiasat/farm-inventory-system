@@ -689,3 +689,55 @@ function countsOf(slip: object) {
   const keys = ["eggsReceived", "hatchingEggs", "marketEggs", "discardedEggs", "gattaTray", "plasticTray", "eggsBox"];
   return Object.fromEntries(keys.map((k) => [k, (slip as Record<string, unknown>)[k]]));
 }
+
+// ── T10: a line taken off a saved slip ──
+
+test("Correct removes a line: its stock goes back, the other lines stay; edits and removals together", async () => {
+  const farmId = await testFarm({ drill: 5, gloves: 10, chips: 20 });
+  const sis = await saveSIS({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(),
+    lines: [{ itemId: "drill", qty: 1 }, { itemId: "gloves", qty: 4 }, { itemId: "chips", qty: 5 }],
+  });
+  const corrected = await correctSlip({ slipId: sis.id, lines: [{ index: 2, qty: 3 }], remove: [1], reason: "Gloves typed by mistake", by: "Admin" });
+  expect(corrected.lines).toEqual([{ itemId: "drill", qty: 1 }, { itemId: "chips", qty: 3 }]);
+  expect(await stock(farmId, "gloves")).toBe(10);
+  expect(await stock(farmId, "chips")).toBe(17);
+  expect(await stock(farmId, "drill")).toBe(4);
+
+  // An IGP's removed line takes its stock out again, never below 0.
+  const igp = await saveIGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "X" },
+    lines: [{ itemId: "drill", qtyChallan: 1, qtyReceived: 1 }, { itemId: "nylon-rope", qtyChallan: 3, qtyReceived: 3 }],
+  });
+  await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "nylon-rope", qty: 2 }] });
+  const negative = await errorOf(() => correctSlip({ slipId: igp.id, lines: [], remove: [1], reason: "x", by: "Admin" }));
+  expect(negative?.id).toBe("err.wouldGoNegative");
+});
+
+test("Correct remove: one line must stay, no line numbers out of range, not on an SIS with returns or a received transfer's IGP", async () => {
+  const farmId = await testFarm({ drill: 5, gloves: 10 });
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "drill", qty: 1 }, { itemId: "gloves", qty: 2 }] });
+  const fix = (slipId: string, remove: number[]) => errorOf(() => correctSlip({ slipId, lines: [], remove, reason: "x", by: "Admin" }));
+  expect((await fix(sis.id, [0, 1]))?.id).toBe("err.removeLastLine");
+  expect((await fix(sis.id, [5]))?.id).toBe("err.notFound");
+  await returnUnused({ sisId: sis.id, date: today(), by: "Test", idempotencyKey: key(), lines: [{ lineIndex: 1, qty: 1 }] });
+  expect((await fix(sis.id, [0]))?.id).toBe("err.removeHasReturns");
+
+  const to = await testFarm();
+  const ogp = await saveOGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), to: { kind: "farm", farmId: to }, lines: [{ itemId: "drill", qty: 1 }, { itemId: "gloves", qty: 1 }] });
+  const igp = await receiveTransfer({ ...base(), farmId: to, idempotencyKey: key(), paperNo: key(), transferId: ogp.transferId, lines: [{ qtyReceived: 1 }, { qtyReceived: 1 }] });
+  expect((await fix(igp.id, [1]))?.id).toBe("err.addNotOnTransfer");
+});
+
+test("Request correction: the farm asks to take a line off; the Admin's correction removes it and closes the request", async () => {
+  const farmId = await testFarm({ drill: 5, gloves: 10 });
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "drill", qty: 1 }, { itemId: "gloves", qty: 2 }] });
+  const ask = (lineIndex: number) => requestCorrection({ slipId: sis.id, lineIndex, remove: true, reason: "Entered twice", requestedBy: "Farm" });
+  expect((await errorOf(() => ask(7)))?.id).toBe("err.notFound");
+  const request = await ask(1);
+  expect(request).toMatchObject({ kind: "remove", lineIndex: 1, status: "open" });
+  const corrected = await correctSlip({ slipId: sis.id, lines: [], remove: [1], reason: request.reason, by: "Admin", requestId: request.id });
+  expect(corrected.lines).toEqual([{ itemId: "drill", qty: 1 }]);
+  expect(await stock(farmId, "gloves")).toBe(10);
+  expect((await listCorrectionRequests({ farmId })).find((r) => r.id === request.id)).toMatchObject({ status: "approved" });
+});

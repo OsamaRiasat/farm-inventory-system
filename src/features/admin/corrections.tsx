@@ -87,7 +87,7 @@ export function Corrections() {
             <tbody>
               {requests.data.map((r) => {
                 const slip = slips.data?.find((s) => s.id === r.slipId);
-                const line = r.kind === "qty" && r.lineIndex !== undefined ? slip?.lines[r.lineIndex] : undefined;
+                const line = (r.kind === "qty" || r.kind === "remove") && r.lineIndex !== undefined ? slip?.lines[r.lineIndex] : undefined;
                 return (
                   <tr key={r.id}>
                     <td className="num whitespace-nowrap">{fmtStamp(r.at)}</td>
@@ -103,6 +103,16 @@ export function Corrections() {
                           {(r.lineIndex ?? 0) + 1}. {line ? items.get(line.itemId)?.name : ""}
                         </>
                       )}
+                      {r.kind === "remove" && (
+                        <>
+                          <span className="text-xs font-semibold text-danger">
+                            <Bi id="detail.removeItem" inline />
+                          </span>
+                          <div>
+                            {(r.lineIndex ?? 0) + 1}. {line ? items.get(line.itemId)?.name : ""}
+                          </div>
+                        </>
+                      )}
                       {r.kind === "add" && (
                         <>
                           <span className="text-xs font-semibold text-primary">
@@ -114,7 +124,7 @@ export function Corrections() {
                       {r.kind === "dr" && <Bi id="corr.drCounts" inline />}
                     </td>
                     <td className="num text-right">
-                      {r.kind === "qty" && slip && r.lineIndex !== undefined ? fmtQty(lineQty(slip, r.lineIndex)) : ""}
+                      {(r.kind === "qty" || r.kind === "remove") && slip && r.lineIndex !== undefined ? fmtQty(lineQty(slip, r.lineIndex)) : ""}
                       {r.kind === "add" ? "—" : ""}
                       {r.kind === "dr" && slip?.type === "DR" ? <DrCountsList counts={slip} /> : ""}
                     </td>

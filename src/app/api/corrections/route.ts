@@ -11,7 +11,7 @@ export const GET = handler("user", ({ query, user }) => {
   });
 });
 
-/** Farm User: ask the Admin to correct a line, add a missed item, or fix a Daily Report's counts on their farm's slip. */
+/** Farm User: ask the Admin to correct a line, add a missed item, take a line off, or fix a Daily Report's counts on their farm's slip. */
 export const POST = handler("user", async ({ body, user }) => {
   const b = await body();
   const slip = await visibleSlip(user, String(b.slipId ?? ""), { ownOnly: true });
@@ -20,6 +20,7 @@ export const POST = handler("user", async ({ body, user }) => {
     lineIndex: b.lineIndex === undefined || b.lineIndex === null ? undefined : Number(b.lineIndex),
     requestedQty: b.requestedQty === undefined || b.requestedQty === null ? undefined : Number(b.requestedQty),
     itemId: typeof b.itemId === "string" ? b.itemId : undefined,
+    remove: b.remove === true,
     bags: b.bags === undefined || b.bags === null ? undefined : Number(b.bags),
     counts: b.counts && typeof b.counts === "object" ? (b.counts as DrCounts) : undefined,
     reason: String(b.reason ?? ""),

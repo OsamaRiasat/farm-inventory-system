@@ -66,6 +66,7 @@ enum ReturnStatus {
 enum CorrectionKind {
   qty
   add
+  remove
   dr
 }
 

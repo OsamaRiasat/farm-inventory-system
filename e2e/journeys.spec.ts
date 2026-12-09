@@ -154,9 +154,12 @@ test("correction request: farm asks, admin approves pre-filled, original marked 
   const slipUrl = farm.url();
   await farm.getByRole("button", { name: /Request correction/ }).click();
   const dialog = farm.locator("dialog[open]");
-  // Ask for one less than the line has now (or one more if it has 1), so the request is a real change.
-  const current = Number((await dialog.locator("select option").first().innerText()).split("—")[1].replace(/,/g, "").trim());
-  await dialog.locator(".input-wrap input").fill(String(current > 1 ? current - 1 : current + 1));
+  // Ask for one less on a line above 1, so the request is a real change and never needs more stock.
+  const options = await dialog.locator("select option").allInnerTexts();
+  const qtyOf = (o: string) => Number(o.split("—")[1].replace(/,/g, "").trim());
+  const pick = Math.max(0, options.findIndex((o) => qtyOf(o) > 1));
+  await dialog.locator("select").selectOption(String(pick));
+  await dialog.locator(".input-wrap input").fill(String(Math.max(1, qtyOf(options[pick]) - 1)));
   await dialog.locator("textarea").fill("Wrote it twice");
   await dialog.getByRole("button", { name: /Send request/ }).click();
   await expect(farm.getByText("Request sent to the Accounts Admin")).toBeVisible();

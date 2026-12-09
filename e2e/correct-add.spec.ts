@@ -17,7 +17,7 @@ test("farm asks for a missed item on a saved SIS; the Admin approves it pre-fill
   await farm.goto(`/farm/slips/${encodeURIComponent(sis.id)}`);
   await farm.getByRole("button", { name: /Request correction/ }).click();
   const dialog = farm.locator("dialog[open]");
-  await dialog.getByRole("radio", { name: /Add a missing item/ }).click();
+  await dialog.getByRole("radio", { name: /Add item/ }).click();
   // Keyboard: item search → Enter picks → Qty → Enter → Reason.
   const search = dialog.locator('[data-kind="item"]');
   await search.click();
@@ -36,7 +36,7 @@ test("farm asks for a missed item on a saved SIS; the Admin approves it pre-fill
   const admin = await userPage(browser, baseURL, { role: "admin" });
   await admin.goto("/admin/corrections");
   const row = admin.getByRole("row", { name: new RegExp(reason) });
-  await expect(row).toContainText("Add a missing item");
+  await expect(row).toContainText("Add item");
   await expect(row).toContainText("Glove");
   await row.getByRole("link", { name: /Approve/ }).click();
   const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save correction/ }) });
@@ -109,4 +109,41 @@ test("Daily Report: farm requests new counts, the Admin's Correct opens with the
   await expect(admin.getByText(/Correction saved as .*-DR-\d{4}-C1/)).toBeVisible();
   expect(await stock(farmId, "eggs")).toBe(900);
   expect(await stock(farmId, "hatching-eggs")).toBe(50);
+});
+
+// T10: a line taken off a saved slip.
+test("farm asks to remove a line; the Admin's Correct opens with it struck out and saving puts its stock back", async ({ browser, baseURL }) => {
+  const farmId = await testFarm({ drill: 5, gloves: 5 });
+  await testFarmUser(farmId);
+  const sis = await saveSIS({ ...base(), farmId, lines: [{ itemId: "drill", qty: 1 }, { itemId: "gloves", qty: 2 }] });
+  const reason = unique("Gloves entered by mistake");
+
+  const farm = await userPage(browser, baseURL, { role: "farm", farmId });
+  await farm.goto(`/farm/slips/${encodeURIComponent(sis.id)}`);
+  await farm.getByRole("button", { name: /Request correction/ }).click();
+  const dialog = farm.locator("dialog[open]");
+  await dialog.getByRole("radio", { name: /Remove item/ }).click();
+  await expect(dialog.locator(".input-wrap input")).toHaveCount(0); // no quantity to type
+  await dialog.locator("select").selectOption("1");
+  await dialog.locator("textarea").fill(reason);
+  await dialog.getByRole("button", { name: /Send request/ }).click();
+  await expect(farm.getByText(new RegExp(`Correction requested: remove line 2 Glove.* \\(${reason}\\)`))).toBeVisible();
+
+  const admin = await userPage(browser, baseURL, { role: "admin" });
+  await admin.goto("/admin/corrections");
+  const row = admin.getByRole("row", { name: new RegExp(reason) });
+  await expect(row).toContainText("Remove item");
+  await row.getByRole("link", { name: /Approve/ }).click();
+  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save correction/ }) });
+  await expect(panel.getByRole("row", { name: /Glove/ })).toContainText("Removed");
+  // Undo and remove again with the bin.
+  await panel.getByRole("button", { name: "Keep line 2" }).click();
+  await expect(panel.getByLabel(/^2\. Glove/)).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Remove line 1" })).toBeVisible();
+  await panel.getByRole("button", { name: "Remove line 2" }).click();
+  await expect(panel.getByRole("button", { name: "Remove line 1" })).toHaveCount(0); // one line must stay
+  await admin.getByRole("button", { name: /Save correction/ }).click();
+  await expect(admin.getByText(/Correction saved as .*-SIS-\d{4}-C1/)).toBeVisible();
+  expect(await stock(farmId, "gloves")).toBe(5);
+  expect(await stock(farmId, "drill")).toBe(4);
 });
