@@ -55,13 +55,13 @@ export async function seedDemo(now = new Date()) {
   await db().supplier.createMany({ data: Object.values(SUPPLIERS).map((name) => ({ name })), skipDuplicates: true });
 
   // ── opening balances, 14 days ago ──
-  // The demo's everyday items (the ones with Urdu names) are at every farm; each farm also holds a few
+  // The demo's everyday items (the ones with search aliases) are at every farm; each farm also holds a few
   // of the other items, so stock lists look real without every farm carrying all 1,947.
   const openingDate = addDays(todayIso, -14);
   const opening = new Map<string, number>();
   for (const farm of farms) {
     for (const item of items) {
-      if (!item.nameUr && !chance(0.06)) continue;
+      if (!item.aliases.length && !chance(0.06)) continue;
       const qty = openingQty(farm, item);
       if (qty > 0) opening.set(`${farm.id}|${item.id}`, qty);
     }

@@ -100,6 +100,7 @@ Update this file at the end of each work session: what's done, what's next, deci
 - 2026-12-03 — **Daily Report: Hatching Eggs into stock** (developer: "we need to store hatching eggs as well")
   - New item "Hatching Eggs / ہیچنگ انڈے" (Current Assets, QTY, seed No. 1974; migration `20261203000000_hatching_eggs_item` inserts it on live only if the name isn't there). `saveDR` adds a second line + movement: Hatching Eggs in = Hatching (none at 0). Eggs formula unchanged. Form shows live "Hatching Eggs added to stock"; `DrBody` / print show it. Cancel reverses both. Earlier reports not back-filled.
   - Tests updated (rules: two movements, hatching-only report, cancel, item once + migration re-run 0; screen: live box, stock, detail row). 121 green.
+- 2026-12-09 — **Urdu names for every item** (developer: "put urdu to missing items"): 1,886 of 1,951 items had no `nameUr`. Filled in `items.json` in the same style as the 65 hand-made ones (spoken Urdu script, digits 0–9; bare part numbers get their kind, e.g. "ڈیزل فلٹر 19573"; vaccines end in "ویکسین"). Migration `20261209000000_item_urdu_names` fills live items only where Urdu is still empty (Admin edits kept). Demo seed now picks "everyday items" by aliases (same 65) instead of by Urdu. Test in `backend.spec.ts`; applied to local DB (0 empty). Client should skim the list — names were transliterated, not supplied by them.
 
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`

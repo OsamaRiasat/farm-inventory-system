@@ -154,3 +154,10 @@ test("sign out ends the session on the server", async ({ request }) => {
   await request.post("/api/auth/logout");
   expect((await request.get("/api/farms")).status()).toBe(401);
 });
+
+test("every seeded item has an Urdu name, in the seed file and in the database", async () => {
+  const { default: seeded } = await import("@/server/seed/items.json");
+  expect(seeded.filter((i) => !i.nameUr.trim()).map((i) => i.name)).toEqual([]);
+  const missing = await db().item.findMany({ where: { id: { in: seeded.map((i) => i.id) }, nameUr: "" }, select: { name: true } });
+  expect(missing).toEqual([]);
+});
