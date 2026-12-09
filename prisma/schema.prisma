@@ -198,6 +198,8 @@ model Slip {
   gattaTray     Int?
   plasticTray   Int?
   eggsBox       Int?
+  /// Empty Bags (item No. 1034) received with the report — into stock
+  emptyBags     Int?
 
   lines SlipLine[]
 

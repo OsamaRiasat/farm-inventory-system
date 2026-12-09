@@ -12,6 +12,7 @@ export const DR_COUNTS = [
   "gattaTray",
   "plasticTray",
   "eggsBox",
+  "emptyBags",
 ] as const;
 export type DrCount = (typeof DR_COUNTS)[number];
 
@@ -50,6 +51,7 @@ export function drSchema(rules: DrRules) {
       gattaTray: countOr0,
       plasticTray: countOr0,
       eggsBox: countOr0,
+      emptyBags: countOr0,
       remarks,
     })
     .superRefine((v, ctx) => {
@@ -90,5 +92,6 @@ export const drCountsSchema = z
     gattaTray: count,
     plasticTray: count,
     eggsBox: count,
+    emptyBags: count,
   })
   .superRefine(checkEggs);

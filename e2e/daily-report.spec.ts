@@ -37,6 +37,7 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
     ["gattaTray", "340"],
     ["plasticTray", "12"],
     ["eggsBox", "23"],
+    ["emptyBags", "7"],
   ];
   for (const [name, value] of steps) {
     expect(await focused(page)).toBe(name);
@@ -61,6 +62,7 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
   expect(await stock(farmId, "egg-tray")).toBe(340);
   expect(await stock(farmId, "plastic-tray")).toBe(12);
   expect(await stock(farmId, "eggs-box")).toBe(23);
+  expect(await stock(farmId, "gunny-bag")).toBe(7);
 
   // Same date again: refused in the browser with the server's words, nothing saved.
   await page.locator('input[name="paperNo"]:visible').fill("0102");
@@ -90,7 +92,7 @@ test("Admin: Daily Report in the type filter, detail shows every field + eggs to
   const paperNo = `DR-${Date.now().toString().slice(-7)}`;
   const slip = await saveDR({
     date: addDays(today(), -1), time: "17:10", preparedBy: "Test", idempotencyKey: unique(), farmId, paperNo,
-    eggsReceived: 5000, hatchingEggs: 4000, marketEggs: 300, discardedEggs: 20, gattaTray: 170, plasticTray: 9, eggsBox: 12,
+    eggsReceived: 5000, hatchingEggs: 4000, marketEggs: 300, discardedEggs: 20, gattaTray: 170, plasticTray: 9, eggsBox: 12, emptyBags: 6,
     remarks: "Admin view test",
   });
   await signIn(page, { role: "admin" });
@@ -114,6 +116,7 @@ test("Admin: Daily Report in the type filter, detail shows every field + eggs to
     ["Gatta Tray", "170"],
     ["Plastic Tray", "9"],
     ["Eggs Box", "12"],
+    ["Empty Bags", "6"],
   ]) {
     await expect(body.locator("tr").filter({ has: page.getByText(label, { exact: true }) }).locator("td").last()).toHaveText(n);
   }

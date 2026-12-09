@@ -90,7 +90,7 @@ Header C4 like every slip: **No.** `DR-` + paper number (required), Farm, Posted
 | Hatching Eggs, Market Eggs, Discarded Eggs | C2, whole number | No (blank = 0) | ≥ 0; together ≤ Total |
 | **Eggs added to stock** | Live, read-only: Total − Hatching − Market − Discarded | — | Red with the rule's message when the three are more than Total |
 | **Hatching / Market / Discarded Eggs added to stock** | Live, read-only: = each count (own items) | — | Hidden while the box is red |
-| Current Assets: Gatta Tray, Plastic Tray, Eggs Box | C2, whole number | No (blank = 0) | ≥ 0; each goes into stock as typed ("Added to stock as typed") |
+| Current Assets: Gatta Tray, Plastic Tray, Eggs Box, Empty Bags | C2, whole number | No (blank = 0) | ≥ 0; each goes into stock as typed ("Added to stock as typed") |
 | Remarks | Text, Urdu ok, ≤ 200 | No | |
 
 Enter → next field (No. → date → the seven counts → Remarks → Save), Ctrl/⌘+S or Ctrl/⌘+Enter saves. The rules run in the browser before the save (same Zod schema as the server), including "already saved for this date". After save: green "DR-0123 saved" + Print / View / New slip, form clears. Detail (F7 / A3) and print show every count and "Eggs added to stock"; footer "Approved By". Correction (T09, 9 Dec 2026): the farm's Request correction and the Admin's Correct show the seven counts (before → after, Eggs added to stock worked out again); stock moves by the difference.

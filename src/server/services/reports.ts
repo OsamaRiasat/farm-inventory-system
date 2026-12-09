@@ -273,7 +273,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
     case "daily-reports": {
       // T07: every Daily Report that counts (cancelled and corrected-away ones left out), oldest first.
       const reports = effective.filter((x): x is DR => x.type === "DR" && farmOk(x.farmId) && inRange(x.date)).sort(byTime);
-      const counts = ["eggsReceived", "hatchingEggs", "marketEggs", "discardedEggs", "toStock", "gattaTray", "plasticTray", "eggsBox"] as const;
+      const counts = ["eggsReceived", "hatchingEggs", "marketEggs", "discardedEggs", "toStock", "gattaTray", "plasticTray", "eggsBox", "emptyBags"] as const;
       const rows = reports.map((x) => ({
         date: x.date,
         farm: x.farmId,
@@ -286,6 +286,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
         gattaTray: x.gattaTray,
         plasticTray: x.plasticTray,
         eggsBox: x.eggsBox,
+        emptyBags: x.emptyBags,
         remarks: x.remarks ?? "",
       }));
       const totals: ReportRow = {};
@@ -303,6 +304,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
           { key: "gattaTray", label: "dr.gattaTray", kind: "qty" },
           { key: "plasticTray", label: "dr.plasticTray", kind: "qty" },
           { key: "eggsBox", label: "dr.eggsBox", kind: "qty" },
+          { key: "emptyBags", label: "dr.emptyBags", kind: "qty" },
           { key: "remarks", label: "slip.remarks", kind: "text" },
         ],
         rows,

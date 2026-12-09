@@ -150,6 +150,7 @@ export function toSlip(r: SlipRow): Slip {
         gattaTray: num(r.gattaTray),
         plasticTray: num(r.plasticTray),
         eggsBox: num(r.eggsBox),
+        emptyBags: num(r.emptyBags),
         lines: r.lines.map((l) => ({ itemId: l.itemId, qty: num(l.qty) })),
         remarks: opt(r.remarks),
       });
@@ -214,6 +215,7 @@ export function slipData(s: Slip): Omit<Prisma.SlipUncheckedCreateInput, "lines"
         gattaTray: s.gattaTray,
         plasticTray: s.plasticTray,
         eggsBox: s.eggsBox,
+        emptyBags: s.emptyBags,
       };
   }
 }

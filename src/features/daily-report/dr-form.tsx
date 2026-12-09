@@ -29,6 +29,7 @@ const ASSETS: { key: DrCount; label: MsgId }[] = [
   { key: "gattaTray", label: "dr.gattaTray" },
   { key: "plasticTray", label: "dr.plasticTray" },
   { key: "eggsBox", label: "dr.eggsBox" },
+  { key: "emptyBags", label: "dr.emptyBags" },
 ];
 
 /**
@@ -135,7 +136,7 @@ function DrFields() {
         <p className="mb-3 text-sm text-muted">
           <Bi id="dr.traysNote" inline />
         </p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {ASSETS.map(({ key, label }) => (
             <CountField key={key} name={key} label={label} value={values[key]} onChange={set(key)} />
           ))}

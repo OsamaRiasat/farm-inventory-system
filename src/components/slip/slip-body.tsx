@@ -332,6 +332,7 @@ function DrBody({ slip }: { slip: DR }) {
           {row("dr.gattaTray", slip.gattaTray)}
           {row("dr.plasticTray", slip.plasticTray)}
           {row("dr.eggsBox", slip.eggsBox)}
+          {row("dr.emptyBags", slip.emptyBags)}
         </tbody>
       </table>
       <Remarks text={slip.remarks} />

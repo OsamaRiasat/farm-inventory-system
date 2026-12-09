@@ -145,6 +145,8 @@ export const DISCARDED_EGGS_ITEM_NAME = "Discarded Eggs";
 export const GATTA_TRAY_ITEM_NAME = "Gatta Tray";
 export const PLASTIC_TRAY_ITEM_NAME = "Plastic Tray";
 export const EGGS_BOX_ITEM_NAME = "Eggs Box";
+/** Item No. 1034 (Stock in Store). */
+export const EMPTY_BAGS_ITEM_NAME = "Empty Bags";
 /** Every item a Daily Report puts into stock (the delete screen protects these). */
 export const DR_STOCK_ITEM_NAMES = [
   EGGS_ITEM_NAME,
@@ -154,6 +156,7 @@ export const DR_STOCK_ITEM_NAMES = [
   GATTA_TRAY_ITEM_NAME,
   PLASTIC_TRAY_ITEM_NAME,
   EGGS_BOX_ITEM_NAME,
+  EMPTY_BAGS_ITEM_NAME,
 ];
 
 async function itemIdByName(tx: Tx, name: string) {
@@ -164,7 +167,7 @@ async function itemIdByName(tx: Tx, name: string) {
 
 /**
  * A Daily Report's stock lines from its counts, in this order, skipping counts of 0: Eggs (what is left after
- * Hatching, Market and Discarded), then Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray, Eggs Box.
+ * Hatching, Market and Discarded), then Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray, Eggs Box, Empty Bags.
  * Used on save and (T09) when the Admin corrects the counts.
  */
 export async function drLines(tx: Tx, v: DrCounts) {
@@ -176,6 +179,7 @@ export async function drLines(tx: Tx, v: DrCounts) {
     [GATTA_TRAY_ITEM_NAME, v.gattaTray],
     [PLASTIC_TRAY_ITEM_NAME, v.plasticTray],
     [EGGS_BOX_ITEM_NAME, v.eggsBox],
+    [EMPTY_BAGS_ITEM_NAME, v.emptyBags],
   ];
   const lines: { itemId: string; qty: number }[] = [];
   for (const [name, qty] of counts) if (qty > 0) lines.push({ itemId: await itemIdByName(tx, name), qty });
@@ -183,9 +187,9 @@ export async function drLines(tx: Tx, v: DrCounts) {
 }
 
 /**
- * T07 Daily Report: one per farm per date (cancelled ones don't count). Up to seven stock movements, none when 0:
- * Eggs in = Total − Hatching − Market − Discarded; Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray
- * and Eggs Box in = their counts.
+ * T07 Daily Report: one per farm per date (cancelled ones don't count). Up to eight stock movements, none when 0:
+ * Eggs in = Total − Hatching − Market − Discarded; Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray,
+ * Eggs Box and Empty Bags in = their counts.
  */
 export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
   return withFarmLock([farmIdOf(input)], async (tx) => {
@@ -213,6 +217,7 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
       gattaTray: v.gattaTray,
       plasticTray: v.plasticTray,
       eggsBox: v.eggsBox,
+      emptyBags: v.emptyBags,
       lines: await drLines(tx, v),
       remarks: v.remarks || undefined,
     };

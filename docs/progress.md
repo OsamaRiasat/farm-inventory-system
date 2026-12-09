@@ -125,6 +125,10 @@ Update this file at the end of each work session: what's done, what's next, deci
 - 2026-12-09 — **Daily Report: Gatta Tray, Plastic Tray and Eggs Box into stock** (developer: manage them like the other Current Assets items)
   - `saveDR` adds a line + movement for each tray / box count (none at 0); all seven report items protected from delete. Migration `20261209000002_gatta_tray_current_assets` moves Gatta Tray (No. 1687, stock and history kept) from Packing Material to Current Assets, one audit row; seed the same. Form note now "Added to stock as typed". Earlier reports not back-filled.
 
+- 2026-12-10 — **Daily Report: Empty Bags; stray "Empty Bag" removed** (developer)
+  - New count `emptyBags` (Current Assets section of the form, slip view / print, Daily reports report, Correct / request correction via `DR_COUNTS`) → stock of the client's item No. 1034 "Empty Bags" (`gunny-bag`, stays in Stock in Store). Protected from delete.
+  - Migration `20261210000000_dr_empty_bags`: column; fails if "Empty Bags" is missing on a database with items; deletes "Empty Bag" No. 1971 (added on live) only if never used, audit `delete_item` by System. Test runs the same SQL on stand-in numbers. 145 green.
+
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
 - [ ] Item requests: show the farm its rejected requests + the Admin's note (now only the audit log has it)

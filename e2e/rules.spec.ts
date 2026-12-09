@@ -433,12 +433,13 @@ const DISCARDED = "discarded-eggs";
 const GATTA = "egg-tray";
 const PLASTIC = "plastic-tray";
 const BOX = "eggs-box";
+const BAGS = "gunny-bag"; // Empty Bags, item No. 1034
 const dr = (farmId: string, counts: Record<string, number>, extra: Record<string, unknown> = {}) =>
   saveDR({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), ...counts, ...extra });
 
 test("Daily Report: Eggs into stock = Total − Hatching − Market − Discarded, Hatching / Market / Discarded Eggs into stock too, numbered AW…-DR-0001", async () => {
   const farmId = await testFarm();
-  const slip = await dr(farmId, { eggsReceived: 10000, hatchingEggs: 8000, marketEggs: 1200, discardedEggs: 50, gattaTray: 340, plasticTray: 12, eggsBox: 23 });
+  const slip = await dr(farmId, { eggsReceived: 10000, hatchingEggs: 8000, marketEggs: 1200, discardedEggs: 50, gattaTray: 340, plasticTray: 12, eggsBox: 23, emptyBags: 15 });
   expect(slip.no).toBe(`${farmId.toUpperCase()}-DR-0001`);
   expect(slip.lines).toEqual([
     { itemId: EGGS, qty: 750 },
@@ -448,8 +449,10 @@ test("Daily Report: Eggs into stock = Total − Hatching − Market − Discarde
     { itemId: GATTA, qty: 340 },
     { itemId: PLASTIC, qty: 12 },
     { itemId: BOX, qty: 23 },
+    { itemId: BAGS, qty: 15 },
   ]);
   expect(await stock(farmId, EGGS)).toBe(750);
+  expect(await stock(farmId, BAGS)).toBe(15);
   expect(await stock(farmId, HATCHING)).toBe(8000);
   expect(await stock(farmId, MARKET)).toBe(1200);
   expect(await stock(farmId, DISCARDED)).toBe(50);
@@ -459,13 +462,14 @@ test("Daily Report: Eggs into stock = Total − Hatching − Market − Discarde
     [GATTA, 340, 0],
     [EGGS, 750, 0],
     [BOX, 23, 0],
+    [BAGS, 15, 0],
     [HATCHING, 8000, 0],
     [MARKET, 1200, 0],
     [PLASTIC, 12, 0],
   ]);
   // Everything typed is kept on the report, and it reads back the same.
   const back = await getSlipById(slip.id);
-  expect(back).toMatchObject({ type: "DR", eggsReceived: 10000, hatchingEggs: 8000, marketEggs: 1200, discardedEggs: 50, gattaTray: 340, plasticTray: 12, eggsBox: 23 });
+  expect(back).toMatchObject({ type: "DR", eggsReceived: 10000, hatchingEggs: 8000, marketEggs: 1200, discardedEggs: 50, gattaTray: 340, plasticTray: 12, eggsBox: 23, emptyBags: 15 });
   expect(await db().auditEntry.count({ where: { recordId: slip.id, action: "save" } })).toBe(1);
 });
 
@@ -686,7 +690,7 @@ test("Daily Report: the farm requests new counts; checked like the form", async 
 });
 
 function countsOf(slip: object) {
-  const keys = ["eggsReceived", "hatchingEggs", "marketEggs", "discardedEggs", "gattaTray", "plasticTray", "eggsBox"];
+  const keys = ["eggsReceived", "hatchingEggs", "marketEggs", "discardedEggs", "gattaTray", "plasticTray", "eggsBox", "emptyBags"];
   return Object.fromEntries(keys.map((k) => [k, (slip as Record<string, unknown>)[k]]));
 }
 
@@ -820,4 +824,35 @@ test("Correct a Daily Report's date: refused onto another report's date; the old
   expect(moved).toMatchObject({ date: addDays(today(), -3), remarks: "Date fixed", eggsReceived: 100 });
   const again = await dr(farmId, { eggsReceived: 10 }, { date: d1 });
   expect(again.date).toBe(d1);
+});
+
+// ── Empty Bags on the Daily Report (10 Dec 2026) ──
+
+test("Empty Bags migration: removes the stray never-used \"Empty Bag\", keeps a used one; re-runs as nothing", async () => {
+  const fs = await import("node:fs");
+  // The live stray is No. 1971; here that is Eggs, so the test runs the same SQL on a stand-in number.
+  const sql = fs
+    .readFileSync("prisma/migrations/20261210000000_dr_empty_bags/migration.sql", "utf8")
+    .replace('"number" = 1971', '"number" IN (99971, 99972)');
+  const run = async () => {
+    const delete_ = sql.slice(sql.indexOf("BEGIN;") + "BEGIN;".length, sql.indexOf("COMMIT;"));
+    await db().$transaction(async (tx) => {
+      for (const stmt of delete_.replace(/^--.*$/gm, "").split(";").map((x) => x.trim()).filter(Boolean)) await tx.$executeRawUnsafe(stmt);
+    });
+  };
+  // Never used → removed, with one audit row; running it again finds nothing.
+  const stray = await db().item.create({ data: { id: key(), number: 99971, name: "Empty Bag", category: "Stock in Store", unit: "QTY", aliases: [] } });
+  await run();
+  expect(await db().item.findUnique({ where: { id: stray.id } })).toBeNull();
+  expect(await db().auditEntry.count({ where: { recordId: stray.id, action: "delete_item" } })).toBe(1);
+  await run();
+  expect(await db().auditEntry.count({ where: { recordId: stray.id, action: "delete_item" } })).toBe(1);
+  // Used on a slip → kept (history is never deleted).
+  const used = await db().item.create({ data: { id: key(), number: 99972, name: " empty bag ", category: "Stock in Store", unit: "QTY", aliases: [] } });
+  const farmId = await testFarm();
+  await saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "M/s Test" }, lines: [{ itemId: used.id, qtyChallan: 2, qtyReceived: 2 }] });
+  await run();
+  expect(await db().item.findUnique({ where: { id: used.id } })).not.toBeNull();
+  // Empty Bags itself (No. 1034) is still there and protected.
+  expect((await db().item.findUnique({ where: { id: BAGS } }))?.number).toBe(1034);
 });

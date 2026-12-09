@@ -105,6 +105,7 @@ export interface DR extends SlipBase {
   gattaTray: number;
   plasticTray: number;
   eggsBox: number;
+  emptyBags: number;
   /** Eggs, Hatching, Market and Discarded Eggs added to stock (derived by the server, never typed). No bags: `never` keeps `line.bags` readable on any slip. */
   lines: { itemId: string; qty: number; bags?: never }[];
   remarks?: string;
@@ -173,7 +174,7 @@ export interface User {
 }
 
 /** A Daily Report's seven counts (the ones a correction can change). */
-export type DrCounts = Pick<DR, "eggsReceived" | "hatchingEggs" | "marketEggs" | "discardedEggs" | "gattaTray" | "plasticTray" | "eggsBox">;
+export type DrCounts = Pick<DR, "eggsReceived" | "hatchingEggs" | "marketEggs" | "discardedEggs" | "gattaTray" | "plasticTray" | "eggsBox" | "emptyBags">;
 
 /**
  * A farm asks the Admin to correct a saved slip (T09 / T10).

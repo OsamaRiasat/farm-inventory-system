@@ -414,7 +414,7 @@ export async function seedDemo(now = new Date()) {
         {
           farmId: f.id, date, time: t, preparedBy: userOf(f.id), idempotencyKey: key(), paperNo: await paper(f.id, "DR"),
           eggsReceived, hatchingEggs, marketEggs, discardedEggs,
-          gattaTray: Math.ceil(eggsReceived / 30), plasticTray: drBetween(0, 40), eggsBox: Math.ceil(hatchingEggs / 360),
+          gattaTray: Math.ceil(eggsReceived / 30), plasticTray: drBetween(0, 40), eggsBox: Math.ceil(hatchingEggs / 360), emptyBags: drBetween(0, 20),
         },
         { at: at(date, t) },
       );
