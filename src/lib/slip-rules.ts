@@ -31,7 +31,7 @@ export function slipDeltas(slip: Slip): { itemId: string; delta: number }[] {
         ...slip.lines.map((l) => ({ itemId: l.itemId, delta: -l.qty })),
       ];
     case "DR":
-      // Daily Report: Eggs (left after hatching, market and discarded), Hatching, Market and Discarded Eggs — all into stock.
+      // Daily Report: Eggs (left after hatching, market and discarded), Hatching, Market and Discarded Eggs, trays and boxes — all into stock.
       return slip.lines.map((l) => ({ itemId: l.itemId, delta: l.qty }));
   }
 }

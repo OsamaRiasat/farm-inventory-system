@@ -1678,7 +1678,7 @@
   {"id": "tessi", "number": 1683, "name": "Tessi", "nameUr": "تیسی", "aliases": [], "category": "Building Items", "unit": "QTY", "isFeed": false},
   {"id": "thermopole-sheet", "number": 1684, "name": "Thermopole Sheet", "nameUr": "تھرموپول شیٹ", "aliases": [], "category": "Building Items", "unit": "QTY", "isFeed": false},
   {"id": "tiles", "number": 1685, "name": "Tiles", "nameUr": "ٹائلیں", "aliases": [], "category": "Building Items", "unit": "QTY", "isFeed": false},
-  {"id": "egg-tray", "number": 1687, "name": "Gatta Tray", "nameUr": "گتہ ٹرے", "aliases": ["anday tray", "egg tray", "tray", "ٹرے"], "category": "Packing Material", "unit": "QTY", "isFeed": false},
+  {"id": "egg-tray", "number": 1687, "name": "Gatta Tray", "nameUr": "گتہ ٹرے", "aliases": ["anday tray", "egg tray", "tray", "ٹرے"], "category": "Current Assets", "unit": "QTY", "isFeed": false},
   {"id": "packing-goat-pkt", "number": 1688, "name": "Packing Goat PKT", "nameUr": "پیکنگ گوٹ پیکٹ", "aliases": [], "category": "Packing Material", "unit": "QTY", "isFeed": false},
   {"id": "bed-sheet", "number": 1689, "name": "Bed & Sheet", "nameUr": "بستر اور چادر", "aliases": [], "category": "Furniture", "unit": "QTY", "isFeed": false},
   {"id": "bed-wooden", "number": 1690, "name": "Bed Wooden", "nameUr": "لکڑی کا بیڈ", "aliases": [], "category": "Furniture", "unit": "QTY", "isFeed": false},

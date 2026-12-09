@@ -92,9 +92,9 @@ export interface SIS extends SlipBase {
 
 /**
  * Daily Report (T07): the farm's egg and tray counts for one date — one per farm per date (cancelled ones don't count).
- * Up to four lines into stock: `{ itemId: <Eggs>, qty: eggsReceived − hatchingEggs − marketEggs − discardedEggs }`,
- * then Hatching Eggs, Market Eggs and Discarded Eggs with their counts (no line when its qty is 0).
- * Trays and boxes are recorded only; they never change stock. All counts are whole numbers ≥ 0.
+ * Up to seven lines into stock: `{ itemId: <Eggs>, qty: eggsReceived − hatchingEggs − marketEggs − discardedEggs }`,
+ * then Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray and Eggs Box with their counts (no line at 0).
+ * All counts are whole numbers ≥ 0.
  */
 export interface DR extends SlipBase {
   type: "DR";

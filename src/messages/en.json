@@ -464,7 +464,7 @@
   "dr.marketToStock": "Market Eggs added to stock",
   "dr.discardedToStock": "Discarded Eggs added to stock",
   "dr.toStockHint": "Total − Hatching − Market − Discarded",
-  "dr.traysNote": "Recorded on the report only — trays and boxes don't change stock",
+  "dr.traysNote": "Added to stock as typed",
   "dr.nos": "Nos",
   "err.drEggsOver": "Hatching + Market + Discarded ({n}) is more than Total Eggs Received ({total})",
   "err.drDateUsed": "A Daily Report for {date} is already saved ({no}). Only one per day.",

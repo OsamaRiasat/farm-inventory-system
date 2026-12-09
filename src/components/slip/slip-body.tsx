@@ -289,7 +289,7 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
 
 /**
  * Daily Report (T07): every count as typed, and the calculated "Eggs added to stock" (the only stock effect).
- * Trays and boxes are recorded only.
+ * Trays and boxes go into stock as typed.
  */
 function DrBody({ slip }: { slip: DR }) {
   const toStock = eggsToStock(slip);

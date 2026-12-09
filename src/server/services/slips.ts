@@ -142,8 +142,19 @@ export const EGGS_ITEM_NAME = "Eggs";
 export const HATCHING_EGGS_ITEM_NAME = "Hatching Eggs";
 export const MARKET_EGGS_ITEM_NAME = "Market Eggs";
 export const DISCARDED_EGGS_ITEM_NAME = "Discarded Eggs";
+export const GATTA_TRAY_ITEM_NAME = "Gatta Tray";
+export const PLASTIC_TRAY_ITEM_NAME = "Plastic Tray";
+export const EGGS_BOX_ITEM_NAME = "Eggs Box";
 /** Every item a Daily Report puts into stock (the delete screen protects these). */
-export const DR_STOCK_ITEM_NAMES = [EGGS_ITEM_NAME, HATCHING_EGGS_ITEM_NAME, MARKET_EGGS_ITEM_NAME, DISCARDED_EGGS_ITEM_NAME];
+export const DR_STOCK_ITEM_NAMES = [
+  EGGS_ITEM_NAME,
+  HATCHING_EGGS_ITEM_NAME,
+  MARKET_EGGS_ITEM_NAME,
+  DISCARDED_EGGS_ITEM_NAME,
+  GATTA_TRAY_ITEM_NAME,
+  PLASTIC_TRAY_ITEM_NAME,
+  EGGS_BOX_ITEM_NAME,
+];
 
 async function itemIdByName(tx: Tx, name: string) {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Item" WHERE lower(btrim(name)) = lower(${name}) LIMIT 1`;
@@ -159,9 +170,9 @@ async function drLines(tx: Tx, counts: [string, number][]) {
 }
 
 /**
- * T07 Daily Report: one per farm per date (cancelled ones don't count). Up to four stock movements, none when 0:
- * Eggs in = Total − Hatching − Market − Discarded; Hatching Eggs, Market Eggs and Discarded Eggs in = their counts.
- * Trays and boxes are recorded only.
+ * T07 Daily Report: one per farm per date (cancelled ones don't count). Up to seven stock movements, none when 0:
+ * Eggs in = Total − Hatching − Market − Discarded; Hatching / Market / Discarded Eggs, Gatta Tray, Plastic Tray
+ * and Eggs Box in = their counts.
  */
 export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
   return withFarmLock([farmIdOf(input)], async (tx) => {
@@ -194,6 +205,9 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
         [HATCHING_EGGS_ITEM_NAME, v.hatchingEggs],
         [MARKET_EGGS_ITEM_NAME, v.marketEggs],
         [DISCARDED_EGGS_ITEM_NAME, v.discardedEggs],
+        [GATTA_TRAY_ITEM_NAME, v.gattaTray],
+        [PLASTIC_TRAY_ITEM_NAME, v.plasticTray],
+        [EGGS_BOX_ITEM_NAME, v.eggsBox],
       ]),
       remarks: v.remarks || undefined,
     };

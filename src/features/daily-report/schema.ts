@@ -22,7 +22,7 @@ const countOr0 = count.default(0);
 
 /**
  * Eggs that go into stock: Total Eggs Received − Hatching − Market − Discarded. Hatching, Market and Discarded Eggs go into
- * stock too, each as its own item; trays and boxes are recorded, never stock. Never below 0 once the rules pass.
+ * stock too, each as its own item, and so do the trays and boxes. Never below 0 once the rules pass.
  */
 export function eggsToStock(v: { eggsReceived: number; hatchingEggs: number; marketEggs: number; discardedEggs: number }) {
   return v.eggsReceived - v.hatchingEggs - v.marketEggs - v.discardedEggs;

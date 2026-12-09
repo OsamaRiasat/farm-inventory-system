@@ -430,6 +430,9 @@ const EGGS = "eggs";
 const HATCHING = "hatching-eggs";
 const MARKET = "market-eggs";
 const DISCARDED = "discarded-eggs";
+const GATTA = "egg-tray";
+const PLASTIC = "plastic-tray";
+const BOX = "eggs-box";
 const dr = (farmId: string, counts: Record<string, number>, extra: Record<string, unknown> = {}) =>
   saveDR({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), ...counts, ...extra });
 
@@ -442,17 +445,23 @@ test("Daily Report: Eggs into stock = Total − Hatching − Market − Discarde
     { itemId: HATCHING, qty: 8000 },
     { itemId: MARKET, qty: 1200 },
     { itemId: DISCARDED, qty: 50 },
+    { itemId: GATTA, qty: 340 },
+    { itemId: PLASTIC, qty: 12 },
+    { itemId: BOX, qty: 23 },
   ]);
   expect(await stock(farmId, EGGS)).toBe(750);
   expect(await stock(farmId, HATCHING)).toBe(8000);
   expect(await stock(farmId, MARKET)).toBe(1200);
   expect(await stock(farmId, DISCARDED)).toBe(50);
-  const moves = await db().movement.findMany({ where: { farmId }, orderBy: { itemId: "asc" } });
-  expect(moves.map((m) => [m.itemId, m.qtyIn, m.qtyOut])).toEqual([
+  const moves = await db().movement.findMany({ where: { farmId } });
+  expect(moves.map((m) => [m.itemId, m.qtyIn, m.qtyOut]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
     [DISCARDED, 50, 0],
+    [GATTA, 340, 0],
     [EGGS, 750, 0],
+    [BOX, 23, 0],
     [HATCHING, 8000, 0],
     [MARKET, 1200, 0],
+    [PLASTIC, 12, 0],
   ]);
   // Everything typed is kept on the report, and it reads back the same.
   const back = await getSlipById(slip.id);
@@ -460,18 +469,27 @@ test("Daily Report: Eggs into stock = Total − Hatching − Market − Discarde
   expect(await db().auditEntry.count({ where: { recordId: slip.id, action: "save" } })).toBe(1);
 });
 
-test("Daily Report: Gatta Tray, Plastic Tray and Eggs Box never change stock; 0 eggs left = no Eggs movement", async () => {
+test("Daily Report: Gatta Tray, Plastic Tray and Eggs Box go into stock as typed; a count of 0 = no movement", async () => {
   const farmId = await testFarm({ "egg-tray": 5 });
   const slip = await dr(farmId, { eggsReceived: 500, hatchingEggs: 400, marketEggs: 100, discardedEggs: 0, gattaTray: 900, plasticTray: 70, eggsBox: 40 });
-  expect(slip.lines).toEqual([{ itemId: HATCHING, qty: 400 }, { itemId: MARKET, qty: 100 }]);
-  expect(await db().movement.count({ where: { farmId, slipId: slip.id } })).toBe(2);
-  // Nothing received → no movement at all (trays alone never move stock).
-  const none = await dr(farmId, { eggsReceived: 0, gattaTray: 4 }, { date: addDays(today(), -1) });
+  expect(slip.lines).toEqual([
+    { itemId: HATCHING, qty: 400 },
+    { itemId: MARKET, qty: 100 },
+    { itemId: GATTA, qty: 900 },
+    { itemId: PLASTIC, qty: 70 },
+    { itemId: BOX, qty: 40 },
+  ]);
+  expect(await db().movement.count({ where: { farmId, slipId: slip.id } })).toBe(5);
+  // Only trays typed: just those move; nothing typed → no movement at all.
+  const traysOnly = await dr(farmId, { eggsReceived: 0, gattaTray: 4 }, { date: addDays(today(), -1) });
+  expect(traysOnly.lines).toEqual([{ itemId: GATTA, qty: 4 }]);
+  const none = await dr(farmId, { eggsReceived: 0 }, { date: addDays(today(), -2) });
   expect(none.lines).toEqual([]);
   expect(await db().movement.count({ where: { farmId, slipId: none.id } })).toBe(0);
-  const trayIds = (await db().item.findMany({ where: { name: { in: ["Gatta Tray", "Plastic Tray", "Eggs Box"] } }, select: { id: true } })).map((i) => i.id);
-  expect(trayIds).toHaveLength(3);
-  for (const id of trayIds) expect(await stock(farmId, id)).toBe(id === "egg-tray" ? 5 : 0);
+  // Gatta Tray adds to what the farm already had (same item No. 1687, history kept).
+  expect(await stock(farmId, GATTA)).toBe(5 + 900 + 4);
+  expect(await stock(farmId, PLASTIC)).toBe(70);
+  expect(await stock(farmId, BOX)).toBe(40);
   expect(await stock(farmId, EGGS)).toBe(0);
   expect(await stock(farmId, HATCHING)).toBe(400);
   expect(await stock(farmId, MARKET)).toBe(100);
@@ -515,22 +533,27 @@ test("Daily Report: one per farm per date — a second one is refused until the 
   expect((await errorOf(() => correctSlip({ slipId: again.id, lines: [{ index: 0, qty: 1 }], reason: "x", by: "Admin" })))?.id).toBe("err.drNoCorrection");
 });
 
-test("Current Assets items exist once each — Gatta Tray reused, the migrations add nothing a second time", async () => {
+test("Current Assets items exist once each — Gatta Tray reused and moved, the migrations add nothing a second time", async () => {
   const names = ["Eggs", "Gatta Tray", "Plastic Tray", "Eggs Box", "Hatching Eggs", "Market Eggs", "Discarded Eggs"];
   const rows = await db().$queryRaw<{ name: string; category: string; n: bigint }[]>`
     SELECT min(name) AS name, min(category) AS category, count(*) AS n FROM "Item"
     WHERE lower(btrim(name)) IN ('eggs', 'gatta tray', 'plastic tray', 'eggs box', 'hatching eggs', 'market eggs', 'discarded eggs') GROUP BY lower(btrim(name))`;
   expect(rows.map((r) => r.name).sort()).toEqual([...names].sort());
   for (const r of rows) expect(Number(r.n), r.name).toBe(1);
-  // Gatta Tray was already in the client's list: kept where it was, not copied into Current Assets.
-  expect(rows.find((r) => r.name === "Gatta Tray")?.category).toBe("Packing Material");
-  for (const name of ["Eggs", "Plastic Tray", "Eggs Box", "Hatching Eggs", "Market Eggs", "Discarded Eggs"]) expect(rows.find((r) => r.name === name)?.category).toBe("Current Assets");
+  // All in Current Assets; Gatta Tray is the client's own item (No. 1687, moved from Packing Material), not a copy.
+  for (const name of names) expect(rows.find((r) => r.name === name)?.category, name).toBe("Current Assets");
+  expect((await db().item.findUnique({ where: { id: GATTA } }))?.number).toBe(1687);
   // The migration's insert is safe to run on a database that already has them (live): 0 rows.
   const fs = await import("node:fs");
   for (const m of ["20261128000002_daily_report", "20261203000000_hatching_eggs_item", "20261209000001_market_discarded_eggs_items"]) {
     const sql = fs.readFileSync(`prisma/migrations/${m}/migration.sql`, "utf8");
     const insert = sql.slice(sql.indexOf('INSERT INTO "Item"')).trim().replace(/;$/, "");
     expect(await db().$executeRawUnsafe(insert), m).toBe(0);
+  }
+  // Moving Gatta Tray again changes nothing (no second audit row either).
+  const move = fs.readFileSync("prisma/migrations/20261209000002_gatta_tray_current_assets/migration.sql", "utf8");
+  for (const stmt of move.replace(/^--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean)) {
+    expect(await db().$executeRawUnsafe(stmt)).toBe(0);
   }
 });
 

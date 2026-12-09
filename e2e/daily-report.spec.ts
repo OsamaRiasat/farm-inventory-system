@@ -58,6 +58,9 @@ test("Daily Report by keyboard: No. → date → eggs → trays → Remarks → 
   expect(await stock(farmId, "hatching-eggs")).toBe(8000);
   expect(await stock(farmId, "market-eggs")).toBe(1200);
   expect(await stock(farmId, "discarded-eggs")).toBe(50);
+  expect(await stock(farmId, "egg-tray")).toBe(340);
+  expect(await stock(farmId, "plastic-tray")).toBe(12);
+  expect(await stock(farmId, "eggs-box")).toBe(23);
 
   // Same date again: refused in the browser with the server's words, nothing saved.
   await page.locator('input[name="paperNo"]:visible').fill("0102");
