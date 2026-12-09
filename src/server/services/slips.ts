@@ -197,7 +197,8 @@ export function saveDR(input: unknown, opts: SaveOpts = {}): Promise<DR> {
     const existing =
       typeof date === "string" && date
         ? await tx.slip.findFirst({
-            where: { farmId, type: "DR", date, correctionOf: null, status: { not: "cancelled" } },
+            // The live version of each report (a correction may have moved its date — T11).
+            where: { farmId, type: "DR", date, status: "saved" },
             select: { no: true, paperNo: true },
           })
         : null;

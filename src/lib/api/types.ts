@@ -51,10 +51,47 @@ export type Dashboard = {
   latest: Slip[];
 };
 
+/**
+ * T11: the Admin edits any field the paper slip has. Only the keys sent change; "" clears an optional text.
+ * IGP source and OGP destination: only a supplier / outside party (a transfer's farms never change).
+ */
+export type SlipHeaderEdit = {
+  paperNo?: string;
+  date?: string;
+  time?: string;
+  remarks?: string;
+  biltyNo?: string;
+  truckNo?: string;
+  driverName?: string;
+  demandNo?: string;
+  challanNo?: string;
+  challanDate?: string;
+  vehicleNo?: string;
+  /** IGP: supplier / other. */
+  sourceKind?: "supplier" | "other";
+  /** IGP: received from M/s; OGP: outside party M/s. */
+  ms?: string;
+  /** OGP to an outside party. */
+  reason?: "repair" | "return" | "other";
+};
+
+/** One line's new values. qty is always sent; the rest only when changed (T11: weight null clears it). */
+export type CorrectionLine = {
+  index: number;
+  qty: number;
+  bags?: number;
+  qtyChallan?: number;
+  weightKg?: number | null;
+  ledgerFolio?: string;
+  purpose?: string;
+};
+
 export type CorrectionInput = {
   slipId: string;
   /** New quantity per line index: IGP → Qty Actual Received, OGP / SIS → Qty. Feed lines may also change Bags. */
-  lines: { index: number; qty: number; bags?: number }[];
+  lines: CorrectionLine[];
+  /** T11: header fields (No., date, time, Bilty, Truck…, Remarks). */
+  header?: SlipHeaderEdit;
   /** T09: missed items added as new lines (IGP: Qty As Per Challan = Qty Received = qty). Not on a Daily Report. */
   add?: { itemId: string; qty: number; bags?: number }[];
   /** T10: line indexes taken off the slip. Not on a Daily Report, a received transfer's IGP, or an SIS with returns. */

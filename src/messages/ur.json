@@ -503,5 +503,8 @@
   "detail.undoRemove": "لائن رکھیں",
   "detail.requestOpenRemove": "درستگی کی درخواست: لائن {line} {item} ہٹائیں ({reason})۔ اکاؤنٹس ایڈمن کا انتظار ہے۔",
   "err.removeHasReturns": "اس پرچی پر سامان واپس آیا ہے — اس کی لائنیں نہیں ہٹائی جا سکتیں",
-  "err.removeLastLine": "پرچی پر کم از کم ایک لائن ضروری ہے — پوری پرچی منسوخ کریں"
+  "err.removeLastLine": "پرچی پر کم از کم ایک لائن ضروری ہے — پوری پرچی منسوخ کریں",
+  "detail.slipDetails": "پرچی کی تفصیل",
+  "detail.ms": "میسرز",
+  "detail.source": "کہاں سے"
 }

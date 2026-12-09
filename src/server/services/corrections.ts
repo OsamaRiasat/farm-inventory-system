@@ -3,10 +3,11 @@
 
 import { DR_COUNTS, drCountsSchema } from "@/features/daily-report/schema";
 import { ApiError } from "@/lib/api/errors";
-import type { CorrectionInput, CorrectionRequestInput } from "@/lib/api/types";
-import { nowStamp } from "@/lib/dates";
+import type { CorrectionInput, CorrectionLine, CorrectionRequestInput, SlipHeaderEdit } from "@/lib/api/types";
+import { nowStamp, today } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
-import { lineSummary, returnedPerLine, round3, slipDeltas, transferIdOf } from "@/lib/slip-rules";
+import { lineSummary, paperNoKey, returnedPerLine, round3, slipDeltas, transferIdOf } from "@/lib/slip-rules";
+import { paperNoOf, REMARKS_MAX } from "@/lib/validation";
 import type { CorrectionRequest, DrCounts, Slip } from "@/types/domain";
 import { db, type Tx } from "../db";
 import { toCorrection } from "../mappers";
@@ -15,6 +16,7 @@ import {
   assertNotNegative,
   audit,
   chain,
+  family,
   getSlip,
   getTransfer,
   inTx,
@@ -70,9 +72,122 @@ async function checkRemovable(tx: Tx, slip: Slip, indices: number[]) {
   if (new Set(indices).size >= slip.lines.length) throw new ApiError("err.removeLastLine");
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TEXTS = {
+  IGP: ["biltyNo", "truckNo", "driverName", "demandNo", "challanNo", "challanDate", "remarks"],
+  OGP: ["driverName", "vehicleNo", "remarks"],
+  SIS: [],
+  DR: ["remarks"],
+} as const satisfies Record<Slip["type"], readonly (keyof SlipHeaderEdit)[]>;
+
+/** T11: the header fields the Admin changed, checked like a new slip's (No. not used, date not ahead, one DR a day…). */
+async function applyHeader(tx: Tx, original: Slip, c: Slip, h: SlipHeaderEdit, at?: string) {
+  const ids = () => family(tx, original).then((f) => f.map((s) => s.id));
+  if (h.paperNo !== undefined) {
+    const paperNo = paperNoOf(c.type, h.paperNo);
+    if (!paperNo) throw new ApiError("err.enterPaperNo");
+    if (paperNoKey(paperNo) !== paperNoKey(original.paperNo)) {
+      const hit = await tx.slip.findFirst({
+        where: { farmId: c.farmId, type: c.type, paperNoKey: paperNoKey(paperNo), id: { notIn: await ids() }, OR: [{ correctionOf: null }, { status: "saved" }] },
+        select: { no: true },
+      });
+      if (hit) throw new ApiError("err.paperNoUsed", { no: paperNo });
+    }
+    c.paperNo = paperNo;
+  }
+  if (h.date !== undefined && h.date !== original.date) {
+    if (!DAY.test(h.date)) throw new ApiError("err.required");
+    if (h.date > (at?.slice(0, 10) ?? today())) throw new ApiError("err.dateFuture");
+    if (c.type === "SIS" && (await returnsOf(tx, original)).some((r) => r.status === "saved" && r.date < h.date!)) {
+      throw new ApiError("err.returnBeforeIssue");
+    }
+    if (c.type === "DR") {
+      const other = await tx.slip.findFirst({
+        where: { farmId: c.farmId, type: "DR", date: h.date, status: "saved", id: { notIn: await ids() } },
+        select: { no: true, paperNo: true },
+      });
+      if (other) throw new ApiError("err.drDateUsed", { date: h.date, no: other.paperNo || other.no });
+    }
+    c.date = h.date;
+  }
+  if (h.time !== undefined) {
+    if (!/^\d{2}:\d{2}$/.test(h.time)) throw new ApiError("err.required");
+    c.time = h.time;
+  }
+  const rec = c as unknown as Record<string, unknown>;
+  for (const key of TEXTS[c.type] as readonly (keyof SlipHeaderEdit)[]) {
+    const v = h[key];
+    if (v === undefined) continue;
+    const text = String(v).trim();
+    if (key === "remarks" && text.length > REMARKS_MAX) throw new ApiError("err.remarksTooLong");
+    if (key === "challanDate" && text && !DAY.test(text)) throw new ApiError("err.required");
+    if (text) rec[key] = text;
+    else delete rec[key];
+  }
+  if (c.type === "IGP" && (h.sourceKind !== undefined || h.ms !== undefined)) {
+    if (c.transferId || c.source.kind === "farm") throw new ApiError("err.addNotOnTransfer");
+    const kind = h.sourceKind ?? c.source.kind;
+    if (kind !== "supplier" && kind !== "other") throw new ApiError("err.required");
+    const ms = (h.ms ?? c.source.ms ?? "").trim();
+    if (!ms) throw new ApiError("err.enterMs");
+    c.source = { kind, ms };
+  }
+  if (c.type === "OGP" && (h.reason !== undefined || h.ms !== undefined)) {
+    if (c.to.kind !== "outside") throw new ApiError("err.addNotOnTransfer");
+    const reason = h.reason ?? c.to.reason;
+    if (reason !== "repair" && reason !== "return" && reason !== "other") throw new ApiError("err.pickReason");
+    const ms = (h.ms ?? c.to.ms ?? "").trim();
+    if (!ms) throw new ApiError("err.enterMs");
+    c.to = { kind: "outside", ms, reason };
+  }
+}
+
+/** T11: a line's other fields — Qty As Per Challan, Weight (IGP / OGP), Ledger Folio and Purpose (SIS). */
+function applyLineFields(c: Slip, line: Slip["lines"][number], e: CorrectionLine) {
+  const l = line as Record<string, unknown>;
+  if (e.qtyChallan !== undefined && "qtyChallan" in line) {
+    if (transferIdOf(c)) throw new ApiError("err.addNotOnTransfer");
+    if (!(e.qtyChallan > 0)) throw new ApiError("err.qtyAboveZero");
+    l.qtyChallan = e.qtyChallan;
+  }
+  if (e.weightKg !== undefined && (c.type === "IGP" || c.type === "OGP")) {
+    if (e.weightKg !== null && !(e.weightKg >= 0)) throw new ApiError("err.required");
+    if (e.weightKg === null) delete l.weightKg;
+    else l.weightKg = e.weightKg;
+  }
+  if (c.type === "SIS") {
+    for (const k of ["ledgerFolio", "purpose"] as const) {
+      const v = e[k]?.trim();
+      if (v === undefined) continue;
+      if (v) l[k] = v;
+      else delete l[k];
+    }
+  }
+}
+
+const HEADER_KEYS = ["paperNo", "date", "time", "biltyNo", "truckNo", "driverName", "demandNo", "challanNo", "challanDate", "vehicleNo", "remarks"];
+
+/** The audit's before / after: quantities, plus any header field that changed. */
+function summary(s: Slip, other: Slip) {
+  const a = s as unknown as Record<string, unknown>;
+  const b = other as unknown as Record<string, unknown>;
+  const fields = HEADER_KEYS.filter((k) => (a[k] ?? "") !== (b[k] ?? "")).map((k) => `${k}: ${a[k] ?? "—"}`);
+  const party = (x: Slip) => (x.type === "IGP" ? `${x.source.kind} ${x.source.ms ?? ""}` : x.type === "OGP" ? `${x.to.ms ?? ""} ${x.to.reason ?? ""}` : "");
+  if (party(s) !== party(other)) fields.push(`M/s: ${party(s).trim()}`);
+  return [lineSummary(s), ...fields].join("; ");
+}
+
+/** Same slip apart from its number / status? Then the correction changes nothing. */
+function sameContent(a: Slip, b: Slip) {
+  const skip = new Set(["id", "no", "postedAt", "status", "correctionOf", "correctedBy"]);
+  const strip = (s: Slip) => JSON.stringify(s, (k, v) => (skip.has(k) ? undefined : v));
+  return strip(a) === strip(b);
+}
+
 /**
  * Admin correction: a new slip with the right quantities, missed items added as new lines (T09), lines taken off (T10),
- * or a Daily Report's right counts (T09); stock moves by the difference only.
+ * a Daily Report's right counts (T09), or any header / line field (T11); stock moves by the difference only, or —
+ * when the date changes — out at the old date and in again at the new one.
  */
 export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): Promise<Slip> {
   return withFarmLock(await farmsOfSlip(input.slipId), async (tx) => {
@@ -87,15 +202,18 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
     const corrected = structuredClone(original) as Slip;
     if (corrected.type === "DR") {
       // Daily Report: the counts change; its Eggs / Hatching Eggs lines are worked out again, as on save.
-      if (!input.counts) throw new ApiError("detail.noChange");
-      const counts = parse(drCountsSchema, input.counts);
-      if (DR_COUNTS.every((k) => counts[k] === corrected[k])) throw new ApiError("detail.noChange");
-      Object.assign(corrected, counts);
-      corrected.lines = await drLines(tx, counts);
+      if (input.counts) {
+        const counts = parse(drCountsSchema, input.counts);
+        if (DR_COUNTS.some((k) => counts[k] !== corrected[k])) {
+          Object.assign(corrected, counts);
+          corrected.lines = await drLines(tx, counts);
+        }
+      }
     } else {
       const feed = await tx.item.findMany({ where: { id: { in: corrected.lines.map((l) => l.itemId) }, isFeed: true }, select: { id: true } });
       const feedIds = new Set(feed.map((i) => i.id));
-      for (const { index, qty, bags } of input.lines) {
+      for (const entry of input.lines) {
+        const { index, qty, bags } = entry;
         const line = corrected.lines[index];
         if (!line || qty < 0 || (corrected.type !== "IGP" && qty === 0)) throw new ApiError("err.qtyAboveZero");
         // Feed lines carry Bags next to the KG (client #26); a correction may fix them too.
@@ -104,6 +222,7 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
           if (bags < 1 && qty > 0) throw new ApiError("err.bagsRequired");
           line.bags = bags > 0 ? bags : undefined;
         }
+        applyLineFields(corrected, line, entry);
         if ("qtyReceived" in line) {
           if (qty > line.qtyChallan && transferIdOf(corrected)) {
             throw new ApiError("err.cannotReceiveMore", { n: fmtQty(line.qtyChallan) });
@@ -133,8 +252,9 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
         if (corrected.type === "IGP") corrected.lines.push({ itemId: item.id, qtyChallan: add.qty, qtyReceived: add.qty, bags });
         else corrected.lines.push({ itemId: item.id, qty: add.qty, bags });
       }
-      if (input.lines.length === 0 && !input.add?.length && !remove.length) throw new ApiError("detail.noChange");
     }
+    if (input.header) await applyHeader(tx, original, corrected, input.header, opts.at);
+    if (sameContent(original, corrected)) throw new ApiError("detail.noChange");
 
     const deltas = itemDiff(original, corrected);
     await assertNotNegative(tx, original.farmId, deltas);
@@ -147,8 +267,24 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
     corrected.correctedBy = undefined;
     corrected.status = "saved";
     await tx.slip.update({ where: { id: original.id }, data: { status: "corrected", correctedBy: corrected.id } });
-    await insertSlip(tx, corrected);
-    await addMovements(tx, corrected, deltas);
+    if (corrected.date === original.date) {
+      await insertSlip(tx, corrected);
+      await addMovements(tx, corrected, deltas);
+    } else {
+      // T11: a new date — what this slip moved goes out at the old date, and the corrected lines come in at the new one.
+      const sums = await tx.movement.groupBy({
+        by: ["itemId"],
+        where: { farmId: original.farmId, slipId: { in: (await chain(tx, original)).map((s) => s.id) } },
+        _sum: { qtyIn: true, qtyOut: true },
+      });
+      await insertSlip(tx, corrected);
+      await addMovements(
+        tx,
+        { id: corrected.id, farmId: original.farmId, date: original.date },
+        sums.map((r) => ({ itemId: r.itemId, delta: -round3((r._sum.qtyIn ?? 0) - (r._sum.qtyOut ?? 0)) })),
+      );
+      await addMovements(tx, corrected, slipDeltas(corrected));
+    }
 
     const correctedTransferId = transferIdOf(corrected);
     if (correctedTransferId) {
@@ -174,8 +310,8 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
         action: "correct",
         recordId: original.id,
         recordNo: original.no,
-        old: lineSummary(original),
-        new: lineSummary(corrected),
+        old: summary(original, corrected),
+        new: summary(corrected, original),
         reason: input.reason,
       },
       opts.at,

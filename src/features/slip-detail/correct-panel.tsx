@@ -13,7 +13,9 @@ import { fmtQty, parseQty } from "@/lib/format";
 import { t, type MsgId, type MsgValues } from "@/lib/i18n";
 import { enterToNext } from "@/lib/keyboard/focus";
 import { toFieldErrors } from "@/lib/validation";
+import type { CorrectionLine } from "@/lib/api/types";
 import type { CorrectionRequest, DR, DrCounts, Item, Slip } from "@/types/domain";
+import { HeaderFields, headerEdit, headerStart } from "./header-fields";
 import { lineQty } from "./util";
 
 const ADMIN = "Accounts Admin";
@@ -29,7 +31,8 @@ type Err = { id: MsgId; values?: MsgValues } | null;
 
 /**
  * A3 Correct: the slip's lines with editable quantities and a required reason, showing before → after, a bin to
- * take a line off (T10) and (T09) "Add line" for a missed item. A Daily Report shows its counts instead. Saving creates a correction slip;
+ * take a line off (T10), (T09) "Add line" for a missed item, and (T11) every other field: "Slip details" (No., date,
+ * time, Bilty, Truck… Remarks) and the line columns the paper has (Qty As Per Challan, Weight, Ledger Folio, Purpose). A Daily Report shows its counts instead. Saving creates a correction slip;
  * the original stays visible, marked corrected. Opened from A6 it is pre-filled with the farm's request.
  */
 export function CorrectPanel(props: Props) {
@@ -37,6 +40,20 @@ export function CorrectPanel(props: Props) {
 }
 
 type Added = { key: number; item: Item | null; qty: string; bags: string };
+
+/** T11: a line's other paper columns, per slip type (a transfer's challan qty is what the OGP sent). */
+type Extra = "qtyChallan" | "weightKg" | "ledgerFolio" | "purpose";
+const EXTRA_LABEL: Record<Extra, MsgId> = { qtyChallan: "line.qtyChallan", weightKg: "line.weight", ledgerFolio: "line.ledgerFolio", purpose: "line.purpose" };
+function extrasOf(slip: Slip): Extra[] {
+  if (slip.type === "IGP") return slip.transferId ? ["weightKg"] : ["qtyChallan", "weightKg"];
+  if (slip.type === "OGP") return ["weightKg"];
+  if (slip.type === "SIS") return ["ledgerFolio", "purpose"];
+  return [];
+}
+function extraValue(line: Slip["lines"][number], key: Extra) {
+  const v = (line as Record<string, unknown>)[key];
+  return v === undefined || v === null ? "" : typeof v === "number" ? fmtQty(v) : String(v);
+}
 
 function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
   const asked = request?.kind === "qty" ? request : undefined;
@@ -65,6 +82,9 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
   const [reason, setReason] = useState(request?.reason ?? "");
   const [error, setError] = useState<Err>(null);
   const mutation = useApiMutation(api.correctSlip);
+  const [header, setHeader] = useState(() => headerStart(slip));
+  const extraKeys = extrasOf(slip);
+  const [extras, setExtras] = useState(() => slip.lines.map((l) => Object.fromEntries(extraKeys.map((k) => [k, extraValue(l, k)]))));
 
   // "Add line" → straight into the new line's item search.
   useEffect(() => {
@@ -74,13 +94,23 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
     boxes?.[boxes.length - 1]?.focus();
   }, [added.length]);
 
-  const changes = slip.lines.flatMap((_, i) => {
+  const changes = slip.lines.flatMap((l, i): CorrectionLine[] => {
     if (removed.has(i)) return [];
     const next = parseQty(values[i]);
     const nextBags = isFeed(i) ? (parseQty(bags[i]) ?? 0) : bagsOf(i);
-    if (next === null || (next === lineQty(slip, i) && nextBags === bagsOf(i))) return [];
-    return [{ index: i, qty: next, ...(nextBags !== bagsOf(i) ? { bags: nextBags } : {}) }];
+    if (next === null) return [];
+    const fields: Partial<CorrectionLine> = {};
+    for (const k of extraKeys) {
+      const v = extras[i][k];
+      if (v === extraValue(l, k)) continue;
+      if (k === "ledgerFolio" || k === "purpose") fields[k] = v;
+      else if (k === "weightKg") fields.weightKg = v.trim() === "" ? null : (parseQty(v) ?? null);
+      else fields.qtyChallan = parseQty(v) ?? 0;
+    }
+    if (next === lineQty(slip, i) && nextBags === bagsOf(i) && Object.keys(fields).length === 0) return [];
+    return [{ index: i, qty: next, ...(nextBags !== bagsOf(i) ? { bags: nextBags } : {}), ...fields }];
   });
+  const headerChanges = headerEdit(slip, header);
 
   const update = (key: number, patch: Partial<Added>) => {
     setAdded((rows) => rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -98,7 +128,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
       if (a.item.isFeed && (b === null || b === undefined || b < 1)) return setError({ id: "err.bagsRequired" });
       add.push({ itemId: a.item.id, qty, ...(a.item.isFeed ? { bags: b ?? 0 } : {}) });
     }
-    if (changes.length === 0 && add.length === 0 && removed.size === 0) return setError({ id: "detail.noChange" });
+    if (changes.length === 0 && add.length === 0 && removed.size === 0 && Object.keys(headerChanges).length === 0) return setError({ id: "detail.noChange" });
     if (!reason.trim()) return setError({ id: "err.enterReason" });
     try {
       const corrected = await mutation.mutateAsync({
@@ -106,6 +136,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
         lines: changes,
         ...(add.length ? { add } : {}),
         ...(removed.size ? { remove: [...removed] } : {}),
+        ...(Object.keys(headerChanges).length ? { header: headerChanges } : {}),
         reason,
         by: ADMIN,
         requestId: request?.id,
@@ -130,6 +161,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
       <h2 className="font-semibold">
         <Bi id="detail.correct" />
       </h2>
+      <HeaderFields slip={slip} values={header} onChange={(v) => (setHeader(v), setError(null))} />
       <div className="overflow-x-auto">
         <table ref={tableRef} className="table">
           <thead>
@@ -154,6 +186,11 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                   <Bi id="line.bags" />
                 </th>
               )}
+              {extraKeys.map((k) => (
+                <th key={k} className={k === "purpose" ? "" : "text-right"}>
+                  <Bi id={EXTRA_LABEL[k]} />
+                </th>
+              ))}
               {!fixedLines && <th />}
             </tr>
           </thead>
@@ -202,6 +239,26 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                       )}
                     </td>
                   )}
+                  {extraKeys.map((k) => (
+                    <td key={k} className={k === "purpose" ? "min-w-40" : "w-28"}>
+                      {!gone && (
+                        <input
+                          type="text"
+                          inputMode={k === "qtyChallan" || k === "weightKg" ? "decimal" : undefined}
+                          dir={k === "purpose" ? "auto" : undefined}
+                          autoComplete="off"
+                          className={clsx("input min-h-10", k !== "purpose" && "input-num", extras[i][k] !== extraValue(l, k) && "border-primary")}
+                          value={extras[i][k]}
+                          aria-label={`${i + 1}. ${t(EXTRA_LABEL[k]).en}`}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setExtras((xs) => xs.map((x, n) => (n === i ? { ...x, [k]: v } : x)));
+                            setError(null);
+                          }}
+                        />
+                      )}
+                    </td>
+                  ))}
                   {!fixedLines && (
                     <td>
                       {(gone || slip.lines.length - removed.size > 1) && (
@@ -265,6 +322,9 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                       {a.item?.isFeed && <BagsInput value={a.bags} onChange={(v) => update(a.key, { bags: v })} label={`${n}. ${t("line.bags").en}`} />}
                     </td>
                   )}
+                  {extraKeys.map((k) => (
+                    <td key={k} />
+                  ))}
                   <td>
                     <button
                       type="button"
@@ -311,6 +371,7 @@ function DrCorrectPanel({ slip, request, onClose, onSaved }: Props & { slip: DR 
   const [reason, setReason] = useState(request?.reason ?? "");
   const [error, setError] = useState<Err>(null);
   const mutation = useApiMutation(api.correctSlip);
+  const [header, setHeader] = useState(() => headerStart(slip));
 
   const parsed = Object.fromEntries(DR_COUNTS.map((k) => [k, values[k].trim() === "" ? NaN : Number(values[k])])) as DrCounts;
   const ok = (n: number) => Number.isFinite(n);
@@ -322,10 +383,20 @@ function DrCorrectPanel({ slip, request, onClose, onSaved }: Props & { slip: DR 
       const e = toFieldErrors(result.error)[0];
       return setError({ id: e.id, values: e.values });
     }
-    if (DR_COUNTS.every((k) => result.data[k] === slip[k])) return setError({ id: "detail.noChange" });
+    const countsChanged = DR_COUNTS.some((k) => result.data[k] !== slip[k]);
+    const headerChanges = headerEdit(slip, header);
+    if (!countsChanged && Object.keys(headerChanges).length === 0) return setError({ id: "detail.noChange" });
     if (!reason.trim()) return setError({ id: "err.enterReason" });
     try {
-      const corrected = await mutation.mutateAsync({ slipId: slip.id, lines: [], counts: result.data, reason, by: ADMIN, requestId: request?.id });
+      const corrected = await mutation.mutateAsync({
+        slipId: slip.id,
+        lines: [],
+        ...(countsChanged ? { counts: result.data } : {}),
+        ...(Object.keys(headerChanges).length ? { header: headerChanges } : {}),
+        reason,
+        by: ADMIN,
+        requestId: request?.id,
+      });
       onSaved(corrected.no);
     } catch (e) {
       setError(e instanceof ApiError ? { id: e.id, values: e.values } : { id: "err.notSaved" });
@@ -344,6 +415,7 @@ function DrCorrectPanel({ slip, request, onClose, onSaved }: Props & { slip: DR 
       <h2 className="font-semibold">
         <Bi id="detail.correct" />
       </h2>
+      <HeaderFields slip={slip} values={header} onChange={(v) => (setHeader(v), setError(null))} />
       <div className="overflow-x-auto">
         <table className="table">
           <thead>

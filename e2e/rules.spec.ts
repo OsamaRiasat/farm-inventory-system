@@ -741,3 +741,83 @@ test("Request correction: the farm asks to take a line off; the Admin's correcti
   expect(await stock(farmId, "gloves")).toBe(10);
   expect((await listCorrectionRequests({ farmId })).find((r) => r.id === request.id)).toMatchObject({ status: "approved" });
 });
+
+// ── T11: the Admin edits every field of a saved slip ──
+
+test("Correct edits header fields (No., Truck, M/s, Remarks…) and line fields; stock unchanged; a used No. is refused", async () => {
+  const farmId = await testFarm();
+  const other = await saveIGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: `IGP-${key()}`, source: { kind: "supplier", ms: "X" }, lines: [{ itemId: "drill", qtyChallan: 1, qtyReceived: 1 }],
+  });
+  const igp = await saveIGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "Old Traders" }, truckNo: "LES-1",
+    lines: [{ itemId: "drill", qtyChallan: 2, qtyReceived: 2 }],
+  });
+  const fix = (extra: object) => errorOf(() => correctSlip({ slipId: igp.id, lines: [], reason: "x", by: "Admin", ...extra }));
+  expect((await fix({ header: { truckNo: "LES-1" } }))?.id).toBe("detail.noChange");
+  expect((await fix({ header: { paperNo: other.paperNo } }))?.id).toBe("err.paperNoUsed");
+  expect((await fix({ header: { paperNo: " " } }))?.id).toBe("err.enterPaperNo");
+  expect((await fix({ header: { ms: "" } }))?.id).toBe("err.enterMs");
+  expect((await fix({ header: { remarks: "x".repeat(201) } }))?.id).toBe("err.remarksTooLong");
+
+  const newNo = `IGP-${key()}`;
+  const corrected = await correctSlip({
+    slipId: igp.id,
+    lines: [{ index: 0, qty: 2, qtyChallan: 3, weightKg: 12.5 }],
+    header: { paperNo: newNo, truckNo: "LES-2", driverName: "Aslam", challanDate: "2026-01-05", sourceKind: "other", ms: "New Traders", remarks: "ٹھیک کیا" },
+    reason: "Typed wrong",
+    by: "Admin",
+  });
+  expect(corrected).toMatchObject({
+    paperNo: newNo, truckNo: "LES-2", driverName: "Aslam", challanDate: "2026-01-05", remarks: "ٹھیک کیا", source: { kind: "other", ms: "New Traders" },
+    lines: [{ itemId: "drill", qtyChallan: 3, qtyReceived: 2, weightKg: 12.5 }],
+  });
+  expect(await stock(farmId, "drill")).toBe(3);
+  // "" clears a field; the new No. can't be used by another slip.
+  const cleared = await correctSlip({ slipId: corrected.id, lines: [{ index: 0, qty: 2, weightKg: null }], header: { truckNo: "" }, reason: "x", by: "Admin" });
+  expect(cleared).not.toHaveProperty("truckNo");
+  expect(cleared.lines[0]).not.toHaveProperty("weightKg");
+  const reuse = await errorOf(() =>
+    saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: newNo, source: { kind: "supplier", ms: "X" }, lines: [{ itemId: "drill", qtyChallan: 1, qtyReceived: 1 }] }),
+  );
+  expect(reuse?.id).toBe("err.paperNoUsed");
+
+  // SIS: Ledger Folio and Purpose of Use.
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "drill", qty: 1, purpose: "Repair" }] });
+  const s2 = await correctSlip({ slipId: sis.id, lines: [{ index: 0, qty: 1, ledgerFolio: "45", purpose: "Shed 2 repair" }], reason: "x", by: "Admin" });
+  expect(s2.lines[0]).toEqual({ itemId: "drill", qty: 1, ledgerFolio: "45", purpose: "Shed 2 repair" });
+});
+
+test("Correct changes the date: stock leaves the old date and comes in on the new one; never ahead of today", async () => {
+  const farmId = await testFarm({ gloves: 10 });
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "gloves", qty: 4 }] });
+  const fix = (date: string) => errorOf(() => correctSlip({ slipId: sis.id, lines: [], header: { date }, reason: "x", by: "Admin" }));
+  expect((await fix(addDays(today(), 1)))?.id).toBe("err.dateFuture");
+  const earlier = addDays(today(), -3);
+  const corrected = await correctSlip({ slipId: sis.id, lines: [{ index: 0, qty: 3 }], header: { date: earlier }, reason: "Wrong date", by: "Admin" });
+  expect(corrected.date).toBe(earlier);
+  expect(await stock(farmId, "gloves")).toBe(7);
+  const byDate = await db().movement.groupBy({ by: ["date"], where: { farmId, itemId: "gloves", slipId: { not: "opening" } }, _sum: { qtyIn: true, qtyOut: true } });
+  const net = Object.fromEntries(byDate.map((r) => [r.date, (r._sum.qtyIn ?? 0) - (r._sum.qtyOut ?? 0)]));
+  expect(net).toEqual({ [today()]: 0, [earlier]: -3 });
+
+  // An SIS with a return can't move after the return's date.
+  const sis2 = await saveSIS({ ...base(), date: addDays(today(), -5), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "gloves", qty: 2 }] });
+  await returnUnused({ sisId: sis2.id, date: addDays(today(), -4), by: "Test", idempotencyKey: key(), lines: [{ lineIndex: 0, qty: 1 }] });
+  const late = await errorOf(() => correctSlip({ slipId: sis2.id, lines: [], header: { date: addDays(today(), -1) }, reason: "x", by: "Admin" }));
+  expect(late?.id).toBe("err.returnBeforeIssue");
+});
+
+test("Correct a Daily Report's date: refused onto another report's date; the old date is free again", async () => {
+  const farmId = await testFarm();
+  const d1 = addDays(today(), -2);
+  const d2 = addDays(today(), -1);
+  const a = await dr(farmId, { eggsReceived: 100 }, { date: d1 });
+  await dr(farmId, { eggsReceived: 50 }, { date: d2 });
+  const clash = await errorOf(() => correctSlip({ slipId: a.id, lines: [], header: { date: d2 }, reason: "x", by: "Admin" }));
+  expect(clash?.id).toBe("err.drDateUsed");
+  const moved = await correctSlip({ slipId: a.id, lines: [], header: { date: addDays(today(), -3), remarks: "Date fixed" }, reason: "x", by: "Admin" });
+  expect(moved).toMatchObject({ date: addDays(today(), -3), remarks: "Date fixed", eggsReceived: 100 });
+  const again = await dr(farmId, { eggsReceived: 10 }, { date: d1 });
+  expect(again.date).toBe(d1);
+});

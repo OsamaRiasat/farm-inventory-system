@@ -67,6 +67,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T08 | Normal | deployed | s-t08-delete | 2026-12-03 06:55 | bc73f9c | — | Admin: delete items (one or many) — only never-used items | docs/plans/T08-delete-items.md | — |
 | T09 | High | deployed | s-t09-correct | 2026-12-09 14:33 | b18d5ff | — | Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts | docs/plans/T09-correct-add-item-dr.md | — |
 | T10 | High | deployed | s-t10-remove | 2026-12-09 16:19 | 984226d | — | Correct: remove a line (farm asks, Admin strikes it out) | docs/plans/T10-correct-remove-line.md | — |
+| T11 | High | worked | s-t11-edit | 2026-12-09 16:33 | — | — | Correct: Admin edits every field (date, No., Truck, M/s, Remarks, line columns) | docs/plans/T11-correct-edit-all-fields.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -154,3 +155,6 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-09 16:16 · T10 · working → worked · by s-t10-remove · remove lines + farm request kind; compact 3-button choice; tests green
 - 2026-12-09 16:19 · T10 · worked → committed · by s-t10-remove · commit 984226d
 - 2026-12-09 16:19 · T10 · committed → deployed · by s-t10-remove · Neon migrate 20261209000003 ok; Vercel 4rfsqk22e Ready
+- 2026-12-09 16:33 · T11 · added as pending (High) · Correct: Admin edits every field (date, No., Truck, M/s, Remarks, line columns)
+- 2026-12-09 16:33 · T11 · pending → working · by s-t11-edit
+- 2026-12-09 16:33 · T11 · working → worked · by s-t11-edit · header + line fields on Correct; date move re-posts stock; tests green

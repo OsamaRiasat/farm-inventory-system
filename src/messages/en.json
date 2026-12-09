@@ -503,5 +503,8 @@
   "detail.undoRemove": "Keep line",
   "detail.requestOpenRemove": "Correction requested: remove line {line} {item} ({reason}). Waiting for the Accounts Admin.",
   "err.removeHasReturns": "Items came back on this slip — its lines can't be taken off",
-  "err.removeLastLine": "A slip needs at least one line — cancel the slip instead"
+  "err.removeLastLine": "A slip needs at least one line — cancel the slip instead",
+  "detail.slipDetails": "Slip details",
+  "detail.ms": "M/s",
+  "detail.source": "From"
 }

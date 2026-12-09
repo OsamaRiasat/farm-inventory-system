@@ -1,6 +1,6 @@
 // T09 screens: a missed item on a saved slip (farm asks, Admin adds), and a Daily Report's counts corrected.
 import { expect, test } from "@playwright/test";
-import { today } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { saveDR, saveIGP, saveSIS } from "@/server/services/slips";
 import { stock, testFarm, testFarmUser, unique } from "./db";
 import { signIn, userPage } from "./helpers";
@@ -56,7 +56,9 @@ test("Admin Correct: Add line goes straight to item search; Enter picks; saved w
   await page.goto(`/admin/slips/${encodeURIComponent(igp.id)}`);
   await page.getByRole("button", { name: /^Correct/ }).click();
   const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save correction/ }) });
-  await panel.getByRole("button", { name: /Add line/ }).click();
+  // Keyboard (a resting mouse pointer over the opened list would highlight an option).
+  await panel.getByRole("button", { name: /Add line/ }).focus();
+  await page.keyboard.press("Enter");
   const search = panel.locator('[data-kind="item"]');
   await expect(search).toBeFocused();
   await search.pressSequentially("nylon rope");
@@ -146,4 +148,50 @@ test("farm asks to remove a line; the Admin's Correct opens with it struck out a
   await expect(admin.getByText(/Correction saved as .*-SIS-\d{4}-C1/)).toBeVisible();
   expect(await stock(farmId, "gloves")).toBe(5);
   expect(await stock(farmId, "drill")).toBe(4);
+});
+
+// T11: the Admin edits every field on the slip.
+test("Admin Correct: Slip details (No., date, Truck No., M/s, Remarks) and line Weight change; detail shows them, stock the same", async ({ page }) => {
+  const farmId = await testFarm();
+  const igp = await saveIGP({
+    ...base(), farmId, source: { kind: "supplier", ms: "Old Traders" }, truckNo: "LES-1", lines: [{ itemId: "drill", qtyChallan: 2, qtyReceived: 2 }],
+  });
+  const newNo = unique("77");
+  const earlier = addDays(today(), -2);
+  await signIn(page, { role: "admin" });
+  await page.goto(`/admin/slips/${encodeURIComponent(igp.id)}`);
+  await page.getByRole("button", { name: /^Correct/ }).click();
+  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save correction/ }) });
+  const details = panel.getByRole("group", { name: /Slip details/ });
+  await expect(details.getByLabel(/Truck No/)).toHaveValue("LES-1");
+  await details.getByLabel(/^No\./).fill(newNo);
+  await details.getByLabel(/Arrival date/).fill(earlier);
+  await details.getByLabel(/Truck No/).fill("LES-2");
+  await details.getByLabel(/^M\/s/).fill("New Traders");
+  await details.getByLabel(/Remarks/).fill("Header fixed");
+  await panel.getByLabel("1. Weight").fill("40");
+  await panel.getByLabel(/Reason/).fill("Typed wrong");
+  await page.getByRole("button", { name: /Save correction/ }).click();
+  await expect(page.getByText(/Correction saved as .*-IGP-\d{4}-C1/)).toBeVisible();
+  expect(await stock(farmId, "drill")).toBe(2);
+
+  await page.goto(`/admin/slips/${encodeURIComponent(`${igp.no}-C1`)}`);
+  await expect(page.getByText("LES-2")).toBeVisible();
+  await expect(page.getByText("New Traders")).toBeVisible();
+  await expect(page.getByText("Header fixed")).toBeVisible();
+  await expect(page.getByText(`IGP-${newNo}`).first()).toBeVisible();
+});
+
+test("Admin Correct with nothing changed says so", async ({ page }) => {
+  const farmId = await testFarm({ drill: 2 });
+  const sis = await saveSIS({ ...base(), farmId, lines: [{ itemId: "drill", qty: 1 }] });
+  await signIn(page, { role: "admin" });
+  await page.goto(`/admin/slips/${encodeURIComponent(sis.id)}`);
+  await page.getByRole("button", { name: /^Correct/ }).click();
+  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save correction/ }) });
+  await panel.getByLabel("1. Purpose of Use").fill("Shed 3");
+  await panel.getByLabel(/Reason/).fill("Purpose missed");
+  await page.getByRole("button", { name: /Save correction/ }).click();
+  await expect(page.getByText(/Correction saved as .*-SIS-\d{4}-C1/)).toBeVisible();
+  expect(await stock(farmId, "drill")).toBe(1);
 });

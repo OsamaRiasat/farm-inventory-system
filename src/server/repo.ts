@@ -85,7 +85,8 @@ export async function rulesFor(
   let used: { paperNo: string; no: string } | undefined;
   if (q.paperNo && typeof q.paperNo.value === "string" && q.paperNo.value.trim()) {
     const hit = await tx.slip.findFirst({
-      where: { farmId, type: q.paperNo.type, correctionOf: null, paperNoKey: paperNoKey(q.paperNo.value) },
+      // Originals keep their number; a correction that changed the No. (T11) holds its new one.
+      where: { farmId, type: q.paperNo.type, paperNoKey: paperNoKey(q.paperNo.value), OR: [{ correctionOf: null }, { status: "saved" }] },
       select: { no: true },
     });
     if (hit) used = { paperNo: paperNoKey(q.paperNo.value), no: hit.no };
