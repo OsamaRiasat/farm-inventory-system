@@ -65,7 +65,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T06 | Normal | deployed | s-batch1 | 2026-11-28 08:21 | 61e8201 | pass 11-28 08:21 | Excel: formatted .xlsx, items grouped by category (merged rows) | docs/plans/T06-excel-xlsx.md | — |
 | T07 | High | deployed | s-t07-dr | 2026-11-28 08:52 | a6a18d5 | pass 11-28 08:40 | Daily Report slip (DR) + Current Assets items | docs/plans/T07-daily-report.md | — |
 | T08 | Normal | deployed | s-t08-delete | 2026-12-03 06:55 | bc73f9c | — | Admin: delete items (one or many) — only never-used items | docs/plans/T08-delete-items.md | — |
-| T09 | High | worked | s-t09-correct | 2026-12-09 14:27 | — | — | Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts | docs/plans/T09-correct-add-item-dr.md | — |
+| T09 | High | deployed | s-t09-correct | 2026-12-09 14:33 | b18d5ff | — | Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts | docs/plans/T09-correct-add-item-dr.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -146,3 +146,5 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-09 14:10 · T09 · added as pending (High) · Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts
 - 2026-12-09 14:10 · T09 · pending → working · by s-t09-correct
 - 2026-12-09 14:27 · T09 · working → worked · by s-t09-correct · add line + DR counts, farm request kinds, migration columns-only; 135/135
+- 2026-12-09 14:31 · T09 · worked → committed · by s-t09-correct · commit b18d5ff · rebased on DR stock commits 38dd332/8afdbe7; drLines shared
+- 2026-12-09 14:33 · T09 · committed → deployed · by s-t09-correct · Vercel 2a7lms4qb Ready; migrate deploy on Neon ok (4 old requests → kind qty)
