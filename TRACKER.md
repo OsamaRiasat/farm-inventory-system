@@ -68,7 +68,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T09 | High | deployed | s-t09-correct | 2026-12-09 14:33 | b18d5ff | — | Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts | docs/plans/T09-correct-add-item-dr.md | — |
 | T10 | High | deployed | s-t10-remove | 2026-12-09 16:19 | 984226d | — | Correct: remove a line (farm asks, Admin strikes it out) | docs/plans/T10-correct-remove-line.md | — |
 | T11 | High | deployed | s-t11-edit | 2026-12-09 16:37 | 036ff03 | — | Correct: Admin edits every field (date, No., Truck, M/s, Remarks, line columns) | docs/plans/T11-correct-edit-all-fields.md | — |
-| T12 | High | worked | s-t12-sis-add | 2026-12-15 15:52 | — | — | SIS: per-line + Add toggle (line adds to stock instead of issuing) | docs/plans/T12-sis-add-to-stock.md | — |
+| T12 | High | committed | s-t12-sis-add | 2026-12-15 15:58 | f09d268 | — | SIS: per-line + Add toggle (line adds to stock instead of issuing) | docs/plans/T12-sis-add-to-stock.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -164,3 +164,4 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-15 15:45 · T12 · added as pending (High) · SIS: per-line + Add toggle (line adds to stock instead of issuing)
 - 2026-12-15 15:45 · T12 · pending → working · by s-t12-sis-add
 - 2026-12-15 15:52 · T12 · working → worked · by s-t12-sis-add · toggle + migration + 4 tests; lint, build, 148/148 e2e green
+- 2026-12-15 15:58 · T12 · worked → committed · by s-t12-sis-add · commit f09d268 · committed, not pushed yet; Neon migration still to run
