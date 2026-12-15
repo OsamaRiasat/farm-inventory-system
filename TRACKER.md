@@ -70,8 +70,8 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T11 | High | deployed | s-t11-edit | 2026-12-09 16:37 | 036ff03 | — | Correct: Admin edits every field (date, No., Truck, M/s, Remarks, line columns) | docs/plans/T11-correct-edit-all-fields.md | — |
 | T12 | High | committed | s-t12-sis-add | 2026-12-15 15:58 | f09d268 | — | SIS: per-line + Add toggle (line adds to stock instead of issuing) | docs/plans/T12-sis-add-to-stock.md | — |
 | T13 | High | committed | s-t13-edit | 2026-12-15 16:24 | 307e42f | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
-| T14 | High | worked | s-t14-pw | 2026-12-15 16:47 | — | — | Simple number passwords on production (+ wrong-password lockout) | docs/plans/T14-simple-passwords.md | — |
-| T15 | High | worked | s-t15-swap | 2026-12-15 16:47 | — | — | Swap AW-04 and AW-05 data on production | docs/plans/T15-swap-aw04-aw05-data.md | — |
+| T14 | High | committed | s-t14-pw | 2026-12-15 17:04 | 549a681 | — | Simple number passwords on production (+ wrong-password lockout) | docs/plans/T14-simple-passwords.md | — |
+| T15 | High | committed | s-t15-swap | 2026-12-15 17:04 | 549a681 | — | Swap AW-04 and AW-05 data on production | docs/plans/T15-swap-aw04-aw05-data.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -178,3 +178,5 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-15 16:34 · T15 · pending → working · by s-t15-swap
 - 2026-12-15 16:47 · T14 · working → worked · by s-t14-pw · min 4, lockout + migration, set-passwords script; 152/152 x2. Prod run pending
 - 2026-12-15 16:47 · T15 · working → worked · by s-t15-swap · rename approach (names, logins, numbers incl. audit); script rehearsed on test DB. Prod run pending
+- 2026-12-15 17:04 · T14 · worked → committed · by s-t14-pw · commit 549a681
+- 2026-12-15 17:04 · T15 · worked → committed · by s-t15-swap · commit 549a681 · script committed; prod run pending
