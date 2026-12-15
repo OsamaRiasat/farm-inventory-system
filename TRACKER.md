@@ -68,8 +68,8 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T09 | High | deployed | s-t09-correct | 2026-12-09 14:33 | b18d5ff | — | Correct: add a missed item line (farm asks, Admin adds) + correct Daily Report counts | docs/plans/T09-correct-add-item-dr.md | — |
 | T10 | High | deployed | s-t10-remove | 2026-12-09 16:19 | 984226d | — | Correct: remove a line (farm asks, Admin strikes it out) | docs/plans/T10-correct-remove-line.md | — |
 | T11 | High | deployed | s-t11-edit | 2026-12-09 16:37 | 036ff03 | — | Correct: Admin edits every field (date, No., Truck, M/s, Remarks, line columns) | docs/plans/T11-correct-edit-all-fields.md | — |
-| T12 | High | committed | s-t12-sis-add | 2026-12-15 15:58 | f09d268 | — | SIS: per-line + Add toggle (line adds to stock instead of issuing) | docs/plans/T12-sis-add-to-stock.md | — |
-| T13 | High | committed | s-t13-edit | 2026-12-15 16:24 | 307e42f | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
+| T12 | High | deployed | s-t12-sis-add | 2026-12-15 17:15 | f09d268 | — | SIS: per-line + Add toggle (line adds to stock instead of issuing) | docs/plans/T12-sis-add-to-stock.md | — |
+| T13 | High | deployed | s-t13-edit | 2026-12-15 17:15 | 307e42f | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
 | T14 | High | committed | s-t14-pw | 2026-12-15 17:04 | 549a681 | — | Simple number passwords on production (+ wrong-password lockout) | docs/plans/T14-simple-passwords.md | — |
 | T15 | High | committed | s-t15-swap | 2026-12-15 17:04 | 549a681 | — | Swap AW-04 and AW-05 data on production | docs/plans/T15-swap-aw04-aw05-data.md | — |
 
@@ -180,3 +180,6 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-15 16:47 · T15 · working → worked · by s-t15-swap · rename approach (names, logins, numbers incl. audit); script rehearsed on test DB. Prod run pending
 - 2026-12-15 17:04 · T14 · worked → committed · by s-t14-pw · commit 549a681
 - 2026-12-15 17:04 · T15 · worked → committed · by s-t15-swap · commit 549a681 · script committed; prod run pending
+- 2026-12-15 17:15 · T12 · committed → deployed · by s-t12-sis-add · rebased onto Empty Bags; now in 2dea182; migration on Neon ok; live in 282ce15
+- 2026-12-15 17:15 · T13 · committed → deployed · by s-t13-edit · rebased; now a153c03; live in 282ce15
+- 2026-12-15 17:15 · T14 · note · by s-t14-pw · rebased: now 652fe1b; lockout migration on Neon ok, code live in 282ce15; passwords not set yet
