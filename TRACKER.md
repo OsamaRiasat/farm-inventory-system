@@ -69,7 +69,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T10 | High | deployed | s-t10-remove | 2026-12-09 16:19 | 984226d | — | Correct: remove a line (farm asks, Admin strikes it out) | docs/plans/T10-correct-remove-line.md | — |
 | T11 | High | deployed | s-t11-edit | 2026-12-09 16:37 | 036ff03 | — | Correct: Admin edits every field (date, No., Truck, M/s, Remarks, line columns) | docs/plans/T11-correct-edit-all-fields.md | — |
 | T12 | High | committed | s-t12-sis-add | 2026-12-15 15:58 | f09d268 | — | SIS: per-line + Add toggle (line adds to stock instead of issuing) | docs/plans/T12-sis-add-to-stock.md | — |
-| T13 | High | worked | s-t13-edit | 2026-12-15 16:22 | — | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
+| T13 | High | committed | s-t13-edit | 2026-12-15 16:24 | 307e42f | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -169,3 +169,4 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-15 16:22 · T13 · added as pending (High) · Admin edits a slip in place (no -C1 versions), as many times as needed
 - 2026-12-15 16:22 · T13 · pending → working · by s-t13-edit
 - 2026-12-15 16:22 · T13 · working → worked · by s-t13-edit · in-place edit + edit history on slip; lint, build, 149/149 e2e green
+- 2026-12-15 16:24 · T13 · worked → committed · by s-t13-edit · commit 307e42f · committed, not pushed yet
