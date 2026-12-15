@@ -12,6 +12,7 @@ import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
 import { useAudit, useCorrectionRequests, useFarms, useItemMap, useReturns, useSlip } from "@/lib/api/queries";
 import { fmtStamp } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
+import { issuedQty } from "@/lib/slip-rules";
 import { slipNo } from "@/lib/slips";
 import type { MsgId, MsgValues } from "@/lib/i18n";
 import { CancelDialog } from "./cancel-dialog";
@@ -90,7 +91,7 @@ function SlipDetailView({
   const returned = s.type === "SIS" ? returnedByLine(sisReturns, s.lines.length) : undefined;
   const returnable =
     s.type === "SIS" && editable && returns.data
-      ? s.lines.map((l, i) => ({ itemId: l.itemId, issued: l.qty, returned: returned?.[i] ?? 0 }))
+      ? s.lines.map((l, i) => ({ itemId: l.itemId, issued: issuedQty(l), returned: returned?.[i] ?? 0 }))
       : undefined;
 
   return (

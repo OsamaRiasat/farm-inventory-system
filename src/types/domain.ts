@@ -86,8 +86,12 @@ export interface SIS extends SlipBase {
   type: "SIS";
   /** Feed & mortality per shed. No longer entered (client, 30 Oct 2026): feed is a normal item line. Kept for old slips. */
   shedRows: { shedId: string; feedItemId: string; feedKg: number; mortMale: number; mortFemale: number }[];
-  /** ledgerFolio: the page in the farm storekeeper's own ledger, typed per line. */
-  lines: { itemId: string; qty: number; bags?: number; ledgerFolio?: string; purpose?: string; shedId?: string }[];
+  /**
+   * ledgerFolio: the page in the farm storekeeper's own ledger, typed per line.
+   * addToStock: the line puts the qty INTO stock instead of taking it out (per-line "+ Add" toggle, 15 Dec 2026).
+   * Off (the default) = issued, stock down. Such a line can't be returned (nothing went out).
+   */
+  lines: { itemId: string; qty: number; bags?: number; ledgerFolio?: string; purpose?: string; shedId?: string; addToStock?: true }[];
 }
 
 /**

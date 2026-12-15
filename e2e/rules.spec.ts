@@ -892,3 +892,45 @@ test.describe.serial("Empty Bag (No. 1971 on live)", () => {
     expect(await stock(farmId, BAGS)).toBe(30);
   });
 });
+
+// ── SIS "+ Add" lines (per-line toggle, 15 Dec 2026) ──
+test("SIS + Add: the line puts stock in (no stock needed), issue lines still take it out", async () => {
+  const farmId = await testFarm({ diesel: 100, gloves: 1 });
+  const sis = await saveSIS({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(),
+    lines: [
+      { itemId: "diesel", qty: 30, purpose: "Generator" },
+      { itemId: "gloves", qty: 5, addToStock: true, purpose: "Found in store" },
+      { itemId: "chips", qty: 2, addToStock: true },
+    ],
+  });
+  expect(await stock(farmId, "diesel")).toBe(70);
+  expect(await stock(farmId, "gloves")).toBe(6);
+  expect(await stock(farmId, "chips")).toBe(2); // none before: an added line needs no stock
+  const saved = await getSlipById(sis.id);
+  expect(saved.lines[0]).toEqual({ itemId: "diesel", qty: 30, purpose: "Generator" });
+  expect(saved.lines[1]).toEqual({ itemId: "gloves", qty: 5, addToStock: true, purpose: "Found in store" });
+
+  // false = the default (issue): still checked against stock.
+  const over = await errorOf(() =>
+    saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "gloves", qty: 7, addToStock: false }] }),
+  );
+  expect(over).toEqual({ id: "err.onlyInStock", values: { n: "6" } });
+});
+
+test("SIS + Add: can't be returned; correction and cancel move stock the right way", async () => {
+  const farmId = await testFarm({ diesel: 100 });
+  const sis = await saveSIS({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(),
+    lines: [{ itemId: "diesel", qty: 10 }, { itemId: "gloves", qty: 4, addToStock: true }],
+  });
+  expect(await errorOf(() => giveBack(sis.id, [{ lineIndex: 1, qty: 1 }]))).toEqual({ id: "err.onlyReturnable", values: { n: "0" } });
+
+  const c1 = await correctSlip({ slipId: sis.id, lines: [{ index: 1, qty: 6 }], reason: "x", by: "Admin" });
+  expect(c1.lines[1]).toMatchObject({ qty: 6, addToStock: true });
+  expect(await stock(farmId, "gloves")).toBe(6);
+
+  // Cancelling takes the added gloves back out — refused once they're used.
+  await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "gloves", qty: 5 }] });
+  expect((await errorOf(() => cancelSlip({ slipId: c1.id, reason: "x", by: "Admin" })))?.id).toBe("err.wouldGoNegative");
+});

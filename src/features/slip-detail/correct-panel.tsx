@@ -204,7 +204,14 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
               return (
                 <tr key={i} className={clsx(gone ? "bg-danger-bg" : diff !== 0 && "bg-primary-soft")}>
                   <td className="num">{i + 1}</td>
-                  <td className={clsx(gone && "line-through")}>{item?.name}</td>
+                  <td className={clsx(gone && "line-through")}>
+                    {item?.name}
+                    {"addToStock" in l && l.addToStock && (
+                      <span className="block text-xs font-semibold text-igp">
+                        + <Bi id="line.addedToStock" inline />
+                      </span>
+                    )}
+                  </td>
                   <td className="num text-right">{fmtQty(before)}</td>
                   <td className="w-40">
                     {gone ? (

@@ -252,19 +252,26 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
           {slip.lines.map((l, i) => {
             const item = items.get(l.itemId);
             return (
-              <tr key={i}>
+              <tr key={i} data-add-to-stock={l.addToStock ? "" : undefined}>
                 <td className="num">{++n}</td>
                 <td>
                   <ItemName item={item} />
                 </td>
-                <td className="num text-right">
+                <td className={clsx("num text-right", l.addToStock && "font-semibold text-igp")}>
+                  {/* "+ Add" line: the qty went into stock, not out. */}
+                  {l.addToStock && "+"}
                   {fmtQty(l.qty)} {unitOf(item)}
+                  {l.addToStock && (
+                    <span className="block text-xs font-normal">
+                      <Bi id="line.addedToStock" inline />
+                    </span>
+                  )}
                 </td>
                 {bags && <td className="num text-right">{bagsText(l.bags)}</td>}
                 {hasReturns && <td className="num text-right">{returned![i] ? `${fmtQty(returned![i])} ${unitOf(item)}` : ""}</td>}
                 {hasReturns && (
                   <td className="num text-right font-semibold" data-used={i}>
-                    {fmtQty(Math.round((l.qty - (returned![i] ?? 0)) * 1000) / 1000)} {unitOf(item)}
+                    {!l.addToStock && `${fmtQty(Math.round((l.qty - (returned![i] ?? 0)) * 1000) / 1000)} ${unitOf(item)}`}
                   </td>
                 )}
                 <td className="num">{l.ledgerFolio}</td>

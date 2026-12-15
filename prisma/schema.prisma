@@ -225,6 +225,8 @@ model SlipLine {
   ledgerFolio String?
   purpose     String?
   shedId      String?
+  /// SIS: true = the line adds its qty to stock instead of issuing it (per-line "+ Add" toggle).
+  addToStock  Boolean @default(false)
 
   @@id([slipId, index])
   @@index([itemId])

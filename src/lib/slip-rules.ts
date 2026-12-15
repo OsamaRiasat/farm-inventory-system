@@ -28,7 +28,7 @@ export function slipDeltas(slip: Slip): { itemId: string; delta: number }[] {
     case "SIS":
       return [
         ...slip.shedRows.map((r) => ({ itemId: r.feedItemId, delta: -r.feedKg })),
-        ...slip.lines.map((l) => ({ itemId: l.itemId, delta: -l.qty })),
+        ...slip.lines.map((l) => ({ itemId: l.itemId, delta: l.addToStock ? l.qty : -l.qty })),
       ];
     case "DR":
       // Daily Report: Eggs (left after hatching, market and discarded), Hatching, Market and Discarded Eggs, trays and boxes — all into stock.
@@ -36,10 +36,16 @@ export function slipDeltas(slip: Slip): { itemId: string; delta: number }[] {
   }
 }
 
-/** "85, 6": the line quantities, for the audit log's before / after. */
+/** "85, +6": the line quantities, for the audit log's before / after (an SIS line that adds to stock gets a "+"). */
 export function lineSummary(slip: Slip) {
-  const qtys = slip.lines.map((l) => ("qtyReceived" in l ? l.qtyReceived : l.qty));
-  return qtys.map(fmtQty).join(", ");
+  return slip.lines
+    .map((l) => ("qtyReceived" in l ? fmtQty(l.qtyReceived) : `${"addToStock" in l && l.addToStock ? "+" : ""}${fmtQty(l.qty)}`))
+    .join(", ");
+}
+
+/** What an SIS line took out of stock (and so can come back): 0 on a line that added to stock. */
+export function issuedQty(line: { qty: number; addToStock?: boolean }) {
+  return line.addToStock ? 0 : line.qty;
 }
 
 /** Avoids 0.1 + 0.2 drift on KG / LTR quantities. */

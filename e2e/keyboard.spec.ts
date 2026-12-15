@@ -69,6 +69,35 @@ test("SIS: Ctrl+S shows before → after from live stock, focus on Confirm, Esc 
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 });
 
+test("SIS: Enter skips the − Issue / + Add toggle; Space flips a line to + Add (no stock limit, summary shows it)", async ({ page }) => {
+  await page.goto("/farm/sis/new");
+  await page.locator('[data-kind="item"]').first().focus();
+  await page.keyboard.type("diesel");
+  await expect(page.locator('li[role="option"]').first()).toContainText("Diesel Stock");
+  await page.keyboard.press("Enter");
+  expect(await focused(page)).toBe("lines.0.qty"); // the toggle is passed by
+  await page.keyboard.type("999999");
+  await expect(page.getByText(/Only [\d,]+ in stock/)).toBeVisible();
+
+  await page.keyboard.press("Shift+Tab");
+  const toggle = page.locator('button[data-dir]:visible').first();
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("data-dir", "out");
+  await page.keyboard.press("Space");
+  await expect(toggle).toHaveAttribute("data-dir", "in");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Only [\d,]+ in stock/)).toHaveCount(0);
+
+  await page.keyboard.press("Control+s");
+  const sheet = page.locator("dialog[open]");
+  await expect(sheet).toContainText("+999,999 added");
+  await expect(sheet.getByRole("button", { name: /Confirm and save/ })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await toggle.click(); // back to Issue: the stock rule is back
+  await expect(toggle).toHaveAttribute("data-dir", "out");
+  await expect(page.getByText(/Only [\d,]+ in stock/)).toBeVisible();
+});
+
 test("Receive transfer: Received all, more than sent is blocked, less is amber", async ({ page }) => {
   await page.goto("/farm");
   await page.getByRole("link", { name: /AW-Hatchery · OGP-\d{4}/ }).click(); // number depends on the random demo history

@@ -4,7 +4,7 @@ import { returnSchema, type ReturnableLine } from "@/features/sis/return-schema"
 import { ApiError } from "@/lib/api/errors";
 import { nowStamp } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
-import { returnedPerLine } from "@/lib/slip-rules";
+import { issuedQty, returnedPerLine } from "@/lib/slip-rules";
 import type { SISReturn } from "@/types/domain";
 import { db, type Tx } from "../db";
 import { returnInclude, toReturn } from "../mappers";
@@ -43,7 +43,7 @@ export async function returnUnused(input: unknown, opts: SaveOpts = {}): Promise
     if (sis.status !== "saved") throw new ApiError("err.alreadyClosed");
     const returns = await returnsOf(tx, sis);
     const returned = returnedPerLine(sis, returns);
-    const lines: ReturnableLine[] = sis.lines.map((l, i) => ({ itemId: l.itemId, issued: l.qty, returned: returned[i] ?? 0 }));
+    const lines: ReturnableLine[] = sis.lines.map((l, i) => ({ itemId: l.itemId, issued: issuedQty(l), returned: returned[i] ?? 0 }));
     const rules = await rulesFor(tx, sis.farmId, { itemIds: sis.lines.map((l) => l.itemId) }, opts.at);
     const v = parse(returnSchema(rules, { date: sis.date, lines }), input);
 

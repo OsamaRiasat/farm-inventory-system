@@ -25,7 +25,7 @@ export function MySlipsFromUrl() {
   return <MySlips key={params.toString()} initialQuery={params.get("q") ?? ""} initialDate={params.get("date") ?? ""} />;
 }
 
-/** How much of the item each slip moved: + in (IGP, Daily Report eggs), − out (OGP, SIS). */
+/** How much of the item each slip moved: + in (IGP, Daily Report eggs, SIS "+ Add" lines), − out (OGP, SIS). */
 function qtyOf(slip: Slip, itemId: string) {
   switch (slip.type) {
     case "IGP":
@@ -33,8 +33,9 @@ function qtyOf(slip: Slip, itemId: string) {
     case "OGP":
       return -slip.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0);
     case "SIS":
-      return -(
-        slip.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0) +
+      // A "+ Add" line put the qty into stock.
+      return (
+        slip.lines.filter((l) => l.itemId === itemId).reduce((n, l) => n + (l.addToStock ? l.qty : -l.qty), 0) -
         slip.shedRows.filter((r) => r.feedItemId === itemId).reduce((n, r) => n + r.feedKg, 0)
       );
     case "DR":

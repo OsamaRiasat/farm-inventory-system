@@ -123,6 +123,8 @@ export function ReturnUnusedDialog({ slip, items, lines, by, onSaved }: Props & 
 
           <ul className="flex flex-col gap-3">
             {lines.map((l, i) => {
+              // A "+ Add" line put stock in: nothing to bring back.
+              if (l.issued === 0) return null;
               const item = items.get(l.itemId);
               const unit = item ? t(`unit.${item.unit}`).en : "";
               const left = returnable(l);

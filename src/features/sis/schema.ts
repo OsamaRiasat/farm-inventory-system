@@ -29,6 +29,8 @@ export function sisSchema(rules: RuleContext) {
           ledgerFolio: optionalText,
           purpose: optionalText,
           shedId: z.string().optional(),
+          /** "+ Add": this line puts the qty into stock instead of issuing it. Off by default. */
+          addToStock: z.boolean().optional().transform((v) => (v ? (true as const) : undefined)),
         }),
       ),
     })
@@ -52,7 +54,8 @@ export function sisSchema(rules: RuleContext) {
           ...v.shedRows
             .map((r, i) => ({ itemId: r.feedItemId, qty: r.feedKg, path: ["shedRows", i, "feedKg"] }))
             .filter((use) => use.qty > 0),
-          ...v.lines.map((l, i) => ({ itemId: l.itemId, qty: l.qty, path: ["lines", i, "qty"] })),
+          // Only issued lines need stock; "+ Add" lines put it in.
+          ...v.lines.flatMap((l, i) => (l.addToStock ? [] : [{ itemId: l.itemId, qty: l.qty, path: ["lines", i, "qty"] }])),
         ],
         ctx,
       );

@@ -136,6 +136,7 @@ export function toSlip(r: SlipRow): Slip {
             ledgerFolio: opt(l.ledgerFolio),
             purpose: opt(l.purpose),
             shedId: opt(l.shedId),
+            addToStock: l.addToStock ? (true as const) : undefined,
           }),
         ),
       };
@@ -251,6 +252,7 @@ export function slipLineData(s: Slip): Prisma.SlipLineCreateManyInput[] {
         ledgerFolio: l.ledgerFolio ?? null,
         purpose: l.purpose ?? null,
         shedId: l.shedId ?? null,
+        addToStock: l.addToStock === true,
       }));
     case "DR":
       return s.lines.map((l, index) => ({ slipId: s.id, index, itemId: l.itemId, qty: l.qty }));

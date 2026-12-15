@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { Plus, TriangleAlert, X } from "lucide-react";
+import { Minus, Plus, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Bi } from "@/components/layout/bi";
 import { useCurrentFarm } from "@/components/layout/farm-gate";
@@ -17,7 +17,8 @@ export type LineCol = {
   /** Form field key; quantity rules look for "qty", "qtyChallan" and "qtyReceived". */
   key: string;
   label: MsgId;
-  kind: "item" | "unit" | "qty" | "weight" | "text" | "folio" | "bags";
+  /** "dir" (SIS): "− Issue" / "+ Add" toggle per line; its value is "in" when the line adds to stock. */
+  kind: "item" | "unit" | "qty" | "weight" | "text" | "folio" | "bags" | "dir";
   /** Grid track on tablet/desktop, e.g. "2fr" or "6rem". */
   width: string;
   required?: boolean;
@@ -161,10 +162,10 @@ export function SlipLines({ cols, title = "line.items", initial, fixed, showStoc
         <ol className="flex flex-col gap-3 md:gap-0">
           {rows.map((row, index) => {
             const item = items.get(row.itemId) ?? null;
-            // Same item on several lines: the stock rule counts them together, like the save does.
+            // Same item on several lines: the stock rule counts them together, like the save does ("+ Add" lines don't use stock).
             const usedBefore = rows
               .slice(0, index)
-              .filter((r) => r.itemId === row.itemId)
+              .filter((r) => r.itemId === row.itemId && r.values.dir !== "in")
               .reduce((sum, r) => sum + (parseQty(r.values.qty ?? "") ?? 0), 0);
             const available = item && stock ? (stock.get(item.id) ?? 0) - usedBefore : null;
             const check = checkRow(row, available, rules);
@@ -290,6 +291,29 @@ function Cell({
   const lastProps = isLast ? { "data-line-last": "" } : {};
 
   switch (col.kind) {
+    case "dir": {
+      // Issue (stock down) by default; tap / Space flips this line to "+ Add" (stock up). Enter passes it by.
+      const adds = value === "in";
+      return (
+        <div>
+          {phoneLabel}
+          <button
+            type="button"
+            data-enter-skip
+            data-dir={adds ? "in" : "out"}
+            aria-pressed={adds}
+            aria-labelledby={labelId}
+            title={tInline(adds ? "line.dirInHint" : "line.dirOutHint")}
+            onClick={() => onValue(adds ? "" : "in")}
+            className={clsx("btn w-full justify-start gap-1 px-2 whitespace-nowrap", adds ? "border-2 border-igp text-igp font-semibold" : "text-ogp")}
+          >
+            {adds ? <Plus size={18} aria-hidden /> : <Minus size={18} aria-hidden />}
+            <Bi id={adds ? "line.dirIn" : "line.dirOut"} inline />
+          </button>
+          <input type="hidden" name={name} value={adds ? "in" : ""} />
+        </div>
+      );
+    }
     case "item":
       return (
         <div className="col-span-2 md:col-span-1">
@@ -416,7 +440,7 @@ function checkRow(row: Row, available: number | null, rules: LineRules): Check {
     check.warn = true;
     check.messages.push({ id: "msg.overBy", error: false, node: <Bi id="msg.overBy" values={{ n: fmtQty(received - challan) }} /> });
   }
-  if (rules.maxStock && available !== null && qty !== null && qty > available) {
+  if (rules.maxStock && row.values.dir !== "in" && available !== null && qty !== null && qty > available) {
     check.invalid.add("qty");
     check.messages.push({ id: "err.onlyInStock", error: true, node: <Bi id="err.onlyInStock" values={{ n: fmtQty(Math.max(available, 0)) }} /> });
   }

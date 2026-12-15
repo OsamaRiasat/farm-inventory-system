@@ -76,11 +76,11 @@ Header read-only (From farm, OGP No., Date sent, Driver, Vehicle). Lines pre-fil
 After save → a blank OGP with the green "OGP-0123 saved" banner: **Print** (the driver's pass) / View / New slip — like IGP and SIS (client #29, 25 Nov 2026; it used to jump to the print view).
 
 ### F5 New SIS
-**Items** only: S. No. auto, Name of Item (C1 with in-stock; feed is picked here like any item), Quantity used (≤ stock; 9 rem wide so "15,413 KG" shows), **Bags** (feed lines only, whole number, required — client #26), Ledger Folio (**typed** — the storekeeper's own ledger page), Purpose of Use (wide text). Lines are a table from 768 px, cards below.
+**Items** only: S. No. auto, Name of Item (C1 with in-stock; feed is picked here like any item), **Stock** toggle `− Issue / جاری` ↔ `+ Add / جمع` (T12, 15 Dec 2026: Issue by default; Add puts the line's qty into stock and needs no stock; Enter passes it by, Tab reaches it, Space / tap flips it), Quantity used (≤ stock; 9 rem wide so "15,413 KG" shows), **Bags** (feed lines only, whole number, required — client #26), Ledger Folio (**typed** — the storekeeper's own ledger page), Purpose of Use (wide text). Lines are a table from 768 px, cards below.
 
 ~~Feed & Mortality per shed~~ — removed at the client's request (30 Oct 2026): mortality doesn't touch stock, and feed goes in as an item. Old slips still show their shed rows.
 
-Before save → **Summary sheet (C9)**: "Diesel: 2,550 → 2,465 LTR" per line (feed adds "50 bags"). Back to edit / Confirm and save.
+Before save → **Summary sheet (C9)**: "Diesel: 2,550 → 2,465 LTR" per line (feed adds "50 bags"; an Add line shows "+3 added" and stock going up). On the saved slip / print an Add line reads "+3 Qty" in green with "Added to stock"; it has nothing to return. Back to edit / Confirm and save.
 
 ### F5b New Daily Report (T07, 28 Nov 2026)
 Header C4 like every slip: **No.** `DR-` + paper number (required), Farm, Posted on, **Report date** (today by default, any past date, never future), Time.

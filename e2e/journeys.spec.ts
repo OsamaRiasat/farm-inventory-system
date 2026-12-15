@@ -65,6 +65,34 @@ test("SIS: no Feed & Mortality, Ledger Folio typed, summary sheet, Confirm with 
   await expect(row).toContainText("Generator");
 });
 
+test("SIS + Add: one line issues, one adds; stock goes down and up; the slip marks the added line", async ({ page }) => {
+  // AW-06: no other screen test changes its stock, so the counts can't race.
+  await signIn(page, { role: "farm", farmId: "aw06" });
+  const diesel = await stockOf(page, "diesel");
+  const rope = await stockOf(page, "nylon-rope");
+  await page.goto("/farm/sis/new");
+  await fillPaperNo(page, "9002");
+  await pickItem(page, "diesel");
+  await page.keyboard.type("4");
+  await page.keyboard.press("Alt+KeyN");
+  await pickItem(page, "nylon rope", 1);
+  await page.keyboard.type("3");
+  await page.locator("button[data-dir]:visible").nth(1).click();
+  await page.keyboard.press("Control+s");
+  await expect(page.locator("dialog[open]")).toContainText("+3 added");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "saved" })).toContainText("SIS-9002 saved");
+  expect(await stockOf(page, "diesel")).toBe(diesel - 4);
+  expect(await stockOf(page, "nylon-rope")).toBe(rope + 3);
+
+  await page.goto("/farm/slips?q=SIS-9002");
+  await page.locator("ul.card a").first().click();
+  const added = page.locator(".print-frame tbody tr[data-add-to-stock]");
+  await expect(added).toHaveCount(1);
+  await expect(added).toContainText("+3");
+  await expect(added).toContainText("Added to stock");
+});
+
 test("save errors show in a banner and under the field; nothing is saved", async ({ page }) => {
   await signIn(page, { role: "farm", farmId: "aw02" });
   await page.goto("/farm/ogp/new");

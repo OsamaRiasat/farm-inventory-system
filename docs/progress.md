@@ -129,6 +129,10 @@ Update this file at the end of each work session: what's done, what's next, deci
   - New count `emptyBags` (Current Assets section of the form, slip view / print, Daily reports report, Correct / request correction via `DR_COUNTS`) → stock of the client's item No. 1034 "Empty Bags" (`gunny-bag`, stays in Stock in Store). Protected from delete.
   - Migration `20261210000000_dr_empty_bags`: column; fails if "Empty Bags" is missing on a database with items; deletes "Empty Bag" No. 1971 (added on live) only if never used, audit `delete_item` by System. Test runs the same SQL on stand-in numbers. 145 green.
   - On live "Empty Bag" had 20 movements, so it stayed; developer chose merge: `20261210000001_merge_empty_bag` moves slip lines, movements, returns, counts, correction / item requests onto No. 1034, adds its name to the aliases, one audit row, deletes No. 1971 (stops if units differ).
+- 2026-12-15 — **T12 SIS "+ Add" line** (developer: "sometimes we want SIS to add stock values as well… by default deduction, option to make it opposite against each item").
+  - F5 / A12 SIS: per-line **Stock** toggle `− Issue / جاری` ↔ `+ Add / جمع` (default Issue). Add line = stock up, no stock check, nothing to return. Summary "+n added", slip / print "+3 … Added to stock", A3 Correct marks it, My slips counts it as +. Plan `docs/plans/T12-sis-add-to-stock.md`.
+  - Migration `20261215000000_sis_add_to_stock` (`SlipLine.addToStock`, default false) — **run `prisma migrate deploy` on Neon before pushing**.
+  - Tests: +2 rules, +1 keyboard, +1 journey; 148/148 pass.
 
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
@@ -150,6 +154,7 @@ Update this file at the end of each work session: what's done, what's next, deci
 - [ ] Optional: server-sent events instead of 30 s polling
 
 ## Decisions log
+- 2026-12-15 — T12: an SIS line can add to stock instead of issuing (per-line toggle, default Issue). Add lines aren't returnable; the T09 "add a missed line" correction stays Issue; consumption report is net.
 - 2026-12-09 — T11: the Admin can change any field of a saved slip on Correct (not the farm, the system No. or a transfer's farms); still a `-C1` correction with a reason. A changed date moves the slip's stock to the new date (reversal at the old date + posting at the new one).
 - 2026-12-09 — T10: a wrong or extra line on a saved slip is taken off by the Admin's correction (new `-C1` slip without it), on the farm's request. One line must stay (else cancel the slip); not on an SIS with returns or a received transfer's IGP.
 - 2026-12-09 — T09: a missed item on a saved slip is added by the Admin's correction (new line, `-C1` slip), on the farm's request — the farm still never changes a saved slip. A Daily Report is corrected by its counts (the old "cancel and re-enter" rule is gone). A received transfer's IGP never gets new lines (it holds what the OGP sent).

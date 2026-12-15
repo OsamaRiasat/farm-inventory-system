@@ -26,7 +26,7 @@ export type BaseInput = { farmId: string; paperNo: string; date: string; time: s
 /** The API input, plus which screen row each input line / shed row came from. */
 export type BuiltInput = { input: unknown; lineRows: number[]; shedRows?: number[] };
 
-type Summary = { rows: { item: Item; before: number; used: number; bags: number }[]; mortMale: number; mortFemale: number };
+type Summary = { rows: { item: Item; before: number; used: number; added: number; bags: number }[]; mortMale: number; mortFemale: number };
 
 /**
  * Wraps a slip's fields: Enter moves to the next field, Ctrl/⌘+S saves, sticky Save + Prepared by,
@@ -275,8 +275,8 @@ export function SlipForm({
               </p>
             )}
             <ul className="mt-3 divide-y divide-line">
-              {summary?.rows.map(({ item, before, used, bags }) => {
-                const after = before - used;
+              {summary?.rows.map(({ item, before, used, added, bags }) => {
+                const after = Math.round((before - used + added) * 1000) / 1000;
                 return (
                   <li key={item.id} className="flex items-start justify-between gap-3 py-2">
                     <span>
@@ -285,8 +285,13 @@ export function SlipForm({
                         {item.nameUr}
                       </span>
                     </span>
-                    <span className={clsx("num pt-0.5 text-right whitespace-nowrap", after < 0 && "font-semibold text-danger")}>
+                    <span className={clsx("num pt-0.5 text-right whitespace-nowrap", used > before && "font-semibold text-danger")}>
                       {fmtQty(before)} → {fmtQty(after)} {t(`unit.${item.unit}`).en}
+                      {added > 0 && (
+                        <span className="block text-sm text-igp" data-added={item.id}>
+                          <Bi id="line.nAdded" values={{ n: fmtQty(added) }} inline />
+                        </span>
+                      )}
                       {bags > 0 && (
                         <span className="block text-sm text-muted">
                           <Bi id="line.nBags" values={{ n: fmtQty(bags) }} inline />
@@ -333,10 +338,15 @@ function focusFirstField(form: HTMLFormElement | null) {
 
 /** Adds up feed and item quantities by item: the "before → after" the farm used to work out by hand. */
 function buildSummary(form: SlipFormData, items: Map<string, Item>, stock: Map<string, number>): Summary {
+  // used = taken out, added = put in by an SIS "+ Add" line. Only what is taken out needs stock.
   const used = new Map<string, number>();
-  const add = (itemId: string | undefined, qty: string | undefined) => {
+  const added = new Map<string, number>();
+  const add = (itemId: string | undefined, qty: string | undefined, into = used) => {
     const n = parseQty(qty ?? "");
-    if (itemId && n) used.set(itemId, (used.get(itemId) ?? 0) + n);
+    if (itemId && n) {
+      into.set(itemId, (into.get(itemId) ?? 0) + n);
+      if (into !== used && !used.has(itemId)) used.set(itemId, 0);
+    }
   };
 
   let mortMale = 0;
@@ -349,14 +359,14 @@ function buildSummary(form: SlipFormData, items: Map<string, Item>, stock: Map<s
   }
   const bags = new Map<string, number>();
   for (const [, row] of form.lines) {
-    add(row.item, row.qty);
+    add(row.item, row.qty, row.dir === "in" ? added : used);
     const n = parseQty(row.bags ?? "");
     if (row.item && n) bags.set(row.item, (bags.get(row.item) ?? 0) + n);
   }
 
   const rows = [...used].flatMap(([id, n]) => {
     const item = items.get(id);
-    return item ? [{ item, before: stock.get(id) ?? 0, used: n, bags: bags.get(id) ?? 0 }] : [];
+    return item ? [{ item, before: stock.get(id) ?? 0, used: n, added: added.get(id) ?? 0, bags: bags.get(id) ?? 0 }] : [];
   });
   return { rows, mortMale, mortFemale };
 }
