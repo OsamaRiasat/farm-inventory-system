@@ -36,7 +36,7 @@ test("seed has the real slips and never goes below zero", async () => {
   const statuses = (await db().transfer.findMany({ where: { fromFarmId: { startsWith: "aw" } } })).map((t) => t.status);
   expect(statuses).toContain("short");
   expect(statuses.filter((x) => x === "in_transit").length).toBeGreaterThanOrEqual(2);
-  expect(await db().slip.count({ where: { status: "corrected" } })).toBeGreaterThanOrEqual(1);
+  expect(await db().auditEntry.count({ where: { action: "correct" } })).toBeGreaterThanOrEqual(1);
   expect(await db().slip.count({ where: { status: "cancelled" } })).toBeGreaterThanOrEqual(1);
   // One "Return unused" example: AW-01, 60 LTR diesel issued, 15 back.
   const seeded = await db().sisReturn.findMany({ where: { farmId: "aw01" }, include: { lines: true } });
@@ -142,15 +142,18 @@ test("transfer: OGP puts goods in transit, receiving can't exceed what was sent,
   expect(cancel?.id).toBe("err.cannotCancelReceived");
 });
 
-test("correction moves stock by the difference only and keeps the original", async () => {
+test("edit changes the slip itself (same No., still saved); stock follows; the audit keeps before / after", async () => {
   const farmId = await testFarm({ gloves: 10 });
   const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), shedRows: [], lines: [{ itemId: "gloves", qty: 4 }] });
   expect(await stock(farmId, "gloves")).toBe(6);
   const corrected = await correctSlip({ slipId: sis.id, lines: [{ index: 0, qty: 2 }], reason: "Typed 4", by: "Admin" });
   expect(await stock(farmId, "gloves")).toBe(8);
-  expect((await getSlipById(sis.id)).status).toBe("corrected");
-  expect(corrected.correctionOf).toBe(sis.id);
-  expect(corrected.no).toBe(`${sis.no}-C1`);
+  expect(corrected).toMatchObject({ id: sis.id, no: sis.no, status: "saved", postedAt: sis.postedAt });
+  expect(corrected.correctionOf).toBeUndefined();
+  expect((await getSlipById(sis.id)).lines).toEqual([{ itemId: "gloves", qty: 2 }]);
+  expect(await db().slip.count({ where: { no: { startsWith: `${sis.no}-C` } } })).toBe(0);
+  // One movement for the slip, with the edited quantity (the stock card shows the slip once).
+  expect(await db().movement.findMany({ where: { slipId: sis.id }, select: { qtyOut: true } })).toEqual([{ qtyOut: 2 }]);
   const log = await db().auditEntry.findFirst({ where: { farmId, action: "correct" } });
   expect(log).toMatchObject({ old: "4", new: "2", reason: "Typed 4", user: "Admin" });
 });
@@ -568,14 +571,14 @@ test("Correct adds a missed item as a new line: stock moves for it only, the old
     lines: [{ itemId: "drill", qtyChallan: 2, qtyReceived: 2 }],
   });
   const corrected = await correctSlip({ slipId: igp.id, lines: [], add: [{ itemId: "nylon-rope", qty: 5 }], reason: "Rope missed", by: "Admin" });
-  expect(corrected.no).toBe(`${igp.no}-C1`);
+  expect(corrected.no).toBe(igp.no);
   expect(corrected.lines).toEqual([
     { itemId: "drill", qtyChallan: 2, qtyReceived: 2 },
     { itemId: "nylon-rope", qtyChallan: 5, qtyReceived: 5 },
   ]);
   expect(await stock(farmId, "drill")).toBe(2);
   expect(await stock(farmId, "nylon-rope")).toBe(5);
-  expect((await getSlipById(igp.id)).status).toBe("corrected");
+  expect((await getSlipById(igp.id)).lines).toHaveLength(2);
 
   // OGP / SIS: the added line takes stock out, and can't take it below 0.
   const ogp = await saveOGP({
@@ -658,13 +661,13 @@ test("Daily Report correction: counts change, every stock line moves by the diff
 
   // Hatching 0 → 300: a Hatching Eggs line appears; Eggs go down by the same 300.
   const corrected = await fix({ hatchingEggs: 300, gattaTray: 40 });
-  expect(corrected).toMatchObject({ type: "DR", hatchingEggs: 300, gattaTray: 40, no: `${first.no}-C1` });
+  expect(corrected).toMatchObject({ type: "DR", hatchingEggs: 300, gattaTray: 40, no: first.no, status: "saved" });
   expect(corrected.lines).toEqual(expect.arrayContaining([{ itemId: EGGS, qty: 490 }, { itemId: HATCHING, qty: 300 }]));
   expect(await stock(farmId, EGGS)).toBe(490);
   expect(await stock(farmId, HATCHING)).toBe(300);
   expect(await stock(farmId, "egg-tray")).toBe(40); // Gatta Tray: trays go into stock too, so their correction moves it
   expect(await stock(farmId, "market-eggs")).toBe(200); // unchanged count, unchanged stock
-  expect((await getSlipById(first.id)).status).toBe("corrected");
+  expect(await getSlipById(first.id)).toMatchObject({ hatchingEggs: 300 });
 
   // A second correction, and a cancel, still add up.
   const again = await correctSlip({ slipId: corrected.id, lines: [], counts: { ...countsOf(corrected), hatchingEggs: 0 } as never, reason: "x", by: "Admin" });
@@ -803,7 +806,7 @@ test("Correct changes the date: stock leaves the old date and comes in on the ne
   expect(await stock(farmId, "gloves")).toBe(7);
   const byDate = await db().movement.groupBy({ by: ["date"], where: { farmId, itemId: "gloves", slipId: { not: "opening" } }, _sum: { qtyIn: true, qtyOut: true } });
   const net = Object.fromEntries(byDate.map((r) => [r.date, (r._sum.qtyIn ?? 0) - (r._sum.qtyOut ?? 0)]));
-  expect(net).toEqual({ [today()]: 0, [earlier]: -3 });
+  expect(net).toEqual({ [earlier]: -3 }); // the slip's movement moved to the new date
 
   // An SIS with a return can't move after the return's date.
   const sis2 = await saveSIS({ ...base(), date: addDays(today(), -5), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "gloves", qty: 2 }] });
@@ -933,4 +936,30 @@ test("SIS + Add: can't be returned; correction and cancel move stock the right w
   // Cancelling takes the added gloves back out — refused once they're used.
   await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "gloves", qty: 5 }] });
   expect((await errorOf(() => cancelSlip({ slipId: c1.id, reason: "x", by: "Admin" })))?.id).toBe("err.wouldGoNegative");
+});
+
+test("Admin can edit the same slip again and again: same No. every time, stock follows each edit", async () => {
+  const farmId = await testFarm({ diesel: 100 });
+  const igp = await saveIGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), truckNo: "LEA-1",
+    source: { kind: "supplier", ms: "Shell" }, lines: [{ itemId: "gloves", qtyChallan: 10, qtyReceived: 10 }],
+  });
+  await correctSlip({ slipId: igp.id, lines: [{ index: 0, qty: 8 }], reason: "x", by: "Admin" });
+  await correctSlip({ slipId: igp.id, lines: [{ index: 0, qty: 8 }], header: { truckNo: "LEA-2" }, reason: "y", by: "Admin" });
+  const e3 = await correctSlip({ slipId: igp.id, lines: [{ index: 0, qty: 12 }], add: [{ itemId: "brush", qty: 2 }], reason: "z", by: "Admin" });
+  expect(e3).toMatchObject({ id: igp.id, no: igp.no, truckNo: "LEA-2", status: "saved" });
+  expect(await getSlipById(igp.id)).toMatchObject({ truckNo: "LEA-2", lines: [{ itemId: "gloves", qtyReceived: 12 }, { itemId: "brush", qtyReceived: 2 }] });
+  expect(await stock(farmId, "gloves")).toBe(12);
+  expect(await stock(farmId, "brush")).toBe(2);
+  expect(await db().slip.count({ where: { no: { startsWith: `${igp.no}-C` } } })).toBe(0);
+  expect((await db().auditEntry.findMany({ where: { recordId: igp.id, action: "correct" } })).map((a) => a.reason)).toEqual(["x", "y", "z"]);
+
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "diesel", qty: 10 }] });
+  for (const qty of [9, 8, 7, 6]) await correctSlip({ slipId: sis.id, lines: [{ index: 0, qty }], reason: "x", by: "Admin" });
+  expect((await getSlipById(sis.id)).lines[0]).toMatchObject({ qty: 6 });
+  expect(await stock(farmId, "diesel")).toBe(94);
+  // A cancelled slip can't be edited.
+  await cancelSlip({ slipId: sis.id, reason: "x", by: "Admin" });
+  expect(await stock(farmId, "diesel")).toBe(100);
+  expect((await errorOf(() => correctSlip({ slipId: sis.id, lines: [{ index: 0, qty: 5 }], reason: "x", by: "Admin" })))?.id).toBe("err.alreadyClosed");
 });

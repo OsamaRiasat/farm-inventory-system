@@ -191,6 +191,13 @@ export async function insertSlip(tx: Tx, slip: Slip) {
   await tx.slipLine.createMany({ data: slipLineData(slip) });
 }
 
+/** Saves an edited slip in place (T13): header columns updated, lines replaced. */
+export async function updateSlip(tx: Tx, slip: Slip) {
+  await tx.slipLine.deleteMany({ where: { slipId: slip.id } });
+  await tx.slip.update({ where: { id: slip.id }, data: slipData(slip) as never });
+  await tx.slipLine.createMany({ data: slipLineData(slip) });
+}
+
 export async function addMovements(
   tx: Tx,
   record: { id: string; farmId: string; date: string },

@@ -173,7 +173,7 @@ test("transfer end to end: AW-02 sends, print has the QR, AW-05 receives short, 
   await expect(admin.getByText("Written off: Two bags torn on the way").first()).toBeVisible();
 });
 
-test("correction request: farm asks, admin approves pre-filled, original marked corrected", async ({ browser, baseURL }) => {
+test("correction request: farm asks, admin approves pre-filled, the farm sees the same slip edited", async ({ browser, baseURL }) => {
   const farm = await userPage(browser, baseURL, { role: "farm", farmId: "aw02" });
   await farm.goto("/farm/slips");
   await farm.getByRole("button", { name: "SIS", exact: true }).click();
@@ -195,14 +195,14 @@ test("correction request: farm asks, admin approves pre-filled, original marked 
   const admin = await userPage(browser, baseURL, { role: "admin" });
   await admin.goto("/admin/corrections");
   await admin.getByRole("row", { name: /Wrote it twice/ }).getByRole("link", { name: /Approve/ }).click();
-  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save correction/ }) });
+  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save changes/ }) });
   await expect(panel.getByLabel(/Reason/)).toHaveValue("Wrote it twice");
   await expect(panel.locator("tr.bg-primary-soft")).toHaveCount(1);
-  await admin.getByRole("button", { name: /Save correction/ }).click();
-  await expect(admin.getByText(/Correction saved as AW02-SIS-\d{4}-C1/)).toBeVisible();
+  await admin.getByRole("button", { name: /Save changes/ }).click();
+  await expect(admin.getByText(/Changes saved to AW02-SIS-\d{4}/)).toBeVisible();
 
   await farm.goto(slipUrl);
-  await expect(farm.getByText(/Corrected on .* by Accounts Admin\. Reason: Wrote it twice/)).toBeVisible();
+  await expect(farm.getByText(/Edited on .* by Accounts Admin\. Reason: Wrote it twice/)).toBeVisible();
 });
 
 test("admin cancels a slip with a reason; stamp and banner show", async ({ page }) => {

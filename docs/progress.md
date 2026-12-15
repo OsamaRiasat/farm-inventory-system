@@ -134,6 +134,10 @@ Update this file at the end of each work session: what's done, what's next, deci
   - Migration `20261215000000_sis_add_to_stock` (`SlipLine.addToStock`, default false) — **run `prisma migrate deploy` on Neon before pushing**.
   - Tests: +2 rules, +1 keyboard, +1 journey; 148/148 pass.
 
+- 2026-12-15 — **T13 Edit slips in place** (developer: "let's not make versions — admin should simply be able to edit slips").
+  - `correctSlip` now updates the slip itself (same id / No., stays saved) and rewrites its stock movements; no more `-C1` slips. Slip page lists each edit (who, when, reason). Buttons "Edit slip" / "Save changes". Old `-C1` data untouched. No migration. Plan `docs/plans/T13-edit-in-place.md`.
+  - Tests updated for the new behaviour; 149/149 pass.
+
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
 - [ ] Item requests: show the farm its rejected requests + the Admin's note (now only the audit log has it)
@@ -154,6 +158,7 @@ Update this file at the end of each work session: what's done, what's next, deci
 - [ ] Optional: server-sent events instead of 30 s polling
 
 ## Decisions log
+- 2026-12-15 — T13: Admin edits change the slip in place (no versions). History lives in the audit log and on the slip page. The slip's movements are replaced, so the stock card shows the slip once with its current quantity.
 - 2026-12-15 — T12: an SIS line can add to stock instead of issuing (per-line toggle, default Issue). Add lines aren't returnable; the T09 "add a missed line" correction stays Issue; consumption report is net.
 - 2026-12-09 — T11: the Admin can change any field of a saved slip on Correct (not the farm, the system No. or a transfer's farms); still a `-C1` correction with a reason. A changed date moves the slip's stock to the new date (reversal at the old date + posting at the new one).
 - 2026-12-09 — T10: a wrong or extra line on a saved slip is taken off by the Admin's correction (new `-C1` slip without it), on the farm's request. One line must stay (else cancel the slip); not on an SIS with returns or a received transfer's IGP.

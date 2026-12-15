@@ -1,5 +1,7 @@
-// Admin corrections and cancellations, farm correction requests. Nothing is deleted: a correction is a new
-// slip ("-C1") pointing to the original, and stock moves by the difference only.
+// Admin edits and cancellations, farm correction requests.
+// An edit changes the slip itself (same No., no new version — T13, 15 Dec 2026): its lines and its stock movements are
+// rewritten to the new values, and the audit log keeps every edit's before / after and reason.
+// Slips corrected before T13 stay as they were ("-C1" versions pointing at the original); their latest version is edited the same way.
 
 import { DR_COUNTS, drCountsSchema } from "@/features/daily-report/schema";
 import { ApiError } from "@/lib/api/errors";
@@ -20,7 +22,7 @@ import {
   getSlip,
   getTransfer,
   inTx,
-  insertSlip,
+  updateSlip,
   parse,
   returnsOf,
   withFarmLock,
@@ -185,9 +187,9 @@ function sameContent(a: Slip, b: Slip) {
 }
 
 /**
- * Admin correction: a new slip with the right quantities, missed items added as new lines (T09), lines taken off (T10),
- * a Daily Report's right counts (T09), or any header / line field (T11); stock moves by the difference only, or —
- * when the date changes — out at the old date and in again at the new one.
+ * Admin edit (T13: in place, same No., as many times as needed): the right quantities, missed items added as new lines (T09),
+ * lines taken off (T10), a Daily Report's right counts (T09), or any header / line field (T11). The slip's stock movements
+ * are rewritten at its (new) date; stock never goes below zero. Returns the edited slip.
  */
 export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): Promise<Slip> {
   return withFarmLock(await farmsOfSlip(input.slipId), async (tx) => {
@@ -256,35 +258,15 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
     if (input.header) await applyHeader(tx, original, corrected, input.header, opts.at);
     if (sameContent(original, corrected)) throw new ApiError("detail.noChange");
 
-    const deltas = itemDiff(original, corrected);
-    await assertNotNegative(tx, original.farmId, deltas);
+    await assertNotNegative(tx, original.farmId, itemDiff(original, corrected));
 
-    const count = (await chain(tx, original)).length;
-    corrected.id = `${original.no.replace(/-C\d+$/, "")}-C${count}`;
-    corrected.no = corrected.id;
-    corrected.postedAt = opts.at ?? nowStamp();
-    corrected.correctionOf = original.id;
-    corrected.correctedBy = undefined;
-    corrected.status = "saved";
-    await tx.slip.update({ where: { id: original.id }, data: { status: "corrected", correctedBy: corrected.id } });
-    if (corrected.date === original.date) {
-      await insertSlip(tx, corrected);
-      await addMovements(tx, corrected, deltas);
-    } else {
-      // T11: a new date — what this slip moved goes out at the old date, and the corrected lines come in at the new one.
-      const sums = await tx.movement.groupBy({
-        by: ["itemId"],
-        where: { farmId: original.farmId, slipId: { in: (await chain(tx, original)).map((s) => s.id) } },
-        _sum: { qtyIn: true, qtyOut: true },
-      });
-      await insertSlip(tx, corrected);
-      await addMovements(
-        tx,
-        { id: corrected.id, farmId: original.farmId, date: original.date },
-        sums.map((r) => ({ itemId: r.itemId, delta: -round3((r._sum.qtyIn ?? 0) - (r._sum.qtyOut ?? 0)) })),
-      );
-      await addMovements(tx, corrected, slipDeltas(corrected));
-    }
+    // The slip keeps its id, No., posted-on stamp and status; only what the Admin changed is different.
+    // Its stock movements (and an older "-C1" version's, if any) are replaced by the edited slip's, at its (new) date,
+    // so the stock card shows one row per line with the right quantity.
+    const versions = (await chain(tx, original)).map((s) => s.id);
+    await tx.movement.deleteMany({ where: { farmId: original.farmId, slipId: { in: versions } } });
+    await updateSlip(tx, corrected);
+    await addMovements(tx, corrected, slipDeltas(corrected));
 
     const correctedTransferId = transferIdOf(corrected);
     if (correctedTransferId) {

@@ -81,6 +81,8 @@ function SlipDetailView({
   const farm = farms.find((f) => f.id === s.farmId);
   const history = (audit.data ?? []).filter((a) => a.recordId === s.id);
   const correctedBy = history.find((a) => a.action === "correct");
+  // T13: edits change the slip itself; each one is listed here (who, when, why). Older slips have "-C1" versions instead.
+  const edits = s.status === "saved" ? history.filter((a) => a.action === "correct") : [];
   const cancelledBy = history.find((a) => a.action === "cancel");
   const mine = (requests.data ?? []).filter((r) => r.slipId === s.id);
   const request = requestId ? mine.find((r) => r.id === requestId && r.status === "open") : undefined;
@@ -143,6 +145,15 @@ function SlipDetailView({
               <Bi id="detail.viewCorrection" values={{ no: slipNo({ no: s.correctedBy, paperNo: s.paperNo }) }} inline />
             </Link>
           )}
+        </Banner>
+      )}
+      {edits.length > 0 && (
+        <Banner tone="info">
+          {edits.map((e) => (
+            <span key={e.id} data-edit>
+              <Bi id="detail.editedBanner" values={{ date: fmtStamp(e.at), user: e.user, reason: e.reason ?? "" }} />
+            </span>
+          ))}
         </Banner>
       )}
       {s.status === "cancelled" && (

@@ -2,7 +2,7 @@
 // Every slip goes through the services, so the history obeys the same rules as the live app.
 // Includes the real examples from the screen recording (Hatchery OGP-46 → Patoki IGP-1662,
 // Patoki OGP-1366 drill machine, Patoki SIS-203) plus one transfer in transit, one in transit
-// for more than 2 days, one short transfer, one corrected slip, one cancelled slip, one
+// for more than 2 days, one short transfer, one edited slip, one cancelled slip, one
 // "return unused" and one open correction request. Daily Reports (T07) at every layer / breeder farm,
 // except today at two farms (shown "Missing" on the admin dashboard).
 

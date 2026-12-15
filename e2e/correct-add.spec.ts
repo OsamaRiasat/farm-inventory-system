@@ -39,12 +39,12 @@ test("farm asks for a missed item on a saved SIS; the Admin approves it pre-fill
   await expect(row).toContainText("Add item");
   await expect(row).toContainText("Glove");
   await row.getByRole("link", { name: /Approve/ }).click();
-  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save correction/ }) });
+  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save changes/ }) });
   await expect(panel.getByLabel(/Reason/)).toHaveValue(reason);
   await expect(panel.locator('[data-kind="item"]')).toHaveValue(/Glove/);
   await expect(panel.getByLabel(/^2\. Glove/)).toHaveValue("2");
-  await admin.getByRole("button", { name: /Save correction/ }).click();
-  await expect(admin.getByText(/Correction saved as .*-SIS-\d{4}-C1/)).toBeVisible();
+  await admin.getByRole("button", { name: /Save changes/ }).click();
+  await expect(admin.getByText(/Changes saved to .*-SIS-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "gloves")).toBe(3);
   expect(await stock(farmId, "drill")).toBe(4);
 });
@@ -54,8 +54,8 @@ test("Admin Correct: Add line goes straight to item search; Enter picks; saved w
   const igp = await saveIGP({ ...base(), farmId, source: { kind: "supplier", ms: "X" }, lines: [{ itemId: "drill", qtyChallan: 1, qtyReceived: 1 }] });
   await signIn(page, { role: "admin" });
   await page.goto(`/admin/slips/${encodeURIComponent(igp.id)}`);
-  await page.getByRole("button", { name: /^Correct/ }).click();
-  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save correction/ }) });
+  await page.getByRole("button", { name: /^Edit slip/ }).click();
+  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save changes/ }) });
   // Keyboard (a resting mouse pointer over the opened list would highlight an option).
   await panel.getByRole("button", { name: /Add line/ }).focus();
   await page.keyboard.press("Enter");
@@ -68,8 +68,8 @@ test("Admin Correct: Add line goes straight to item search; Enter picks; saved w
   // A line already on the slip isn't offered.
   await panel.getByLabel(/^2\. Nylon Rope/).fill("6");
   await panel.getByLabel(/Reason/).fill("Rope missed");
-  await page.getByRole("button", { name: /Save correction/ }).click();
-  await expect(page.getByText(/Correction saved as .*-IGP-\d{4}-C1/)).toBeVisible();
+  await page.getByRole("button", { name: /Save changes/ }).click();
+  await expect(page.getByText(/Changes saved to .*-IGP-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "nylon-rope")).toBe(6);
   expect(await stock(farmId, "drill")).toBe(1);
 });
@@ -102,13 +102,13 @@ test("Daily Report: farm requests new counts, the Admin's Correct opens with the
   const row = admin.getByRole("row", { name: new RegExp(reason) });
   await expect(row).toContainText("Daily Report counts");
   await row.getByRole("link", { name: /Approve/ }).click();
-  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save correction/ }) });
+  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save changes/ }) });
   await expect(panel.getByLabel("Total Eggs Received")).toHaveValue("1050");
   await expect(panel.getByLabel("Hatching Eggs", { exact: true })).toHaveValue("50");
   // Eggs added to stock: 900 now → 1050 − 50 − 100 = 900 after.
   await expect(panel.locator("tr").filter({ hasText: "Eggs added to stock" })).toContainText("900");
-  await admin.getByRole("button", { name: /Save correction/ }).click();
-  await expect(admin.getByText(/Correction saved as .*-DR-\d{4}-C1/)).toBeVisible();
+  await admin.getByRole("button", { name: /Save changes/ }).click();
+  await expect(admin.getByText(/Changes saved to .*-DR-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "eggs")).toBe(900);
   expect(await stock(farmId, "hatching-eggs")).toBe(50);
 });
@@ -136,7 +136,7 @@ test("farm asks to remove a line; the Admin's Correct opens with it struck out a
   const row = admin.getByRole("row", { name: new RegExp(reason) });
   await expect(row).toContainText("Remove item");
   await row.getByRole("link", { name: /Approve/ }).click();
-  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save correction/ }) });
+  const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save changes/ }) });
   await expect(panel.getByRole("row", { name: /Glove/ })).toContainText("Removed");
   // Undo and remove again with the bin.
   await panel.getByRole("button", { name: "Keep line 2" }).click();
@@ -144,8 +144,8 @@ test("farm asks to remove a line; the Admin's Correct opens with it struck out a
   await expect(panel.getByRole("button", { name: "Remove line 1" })).toBeVisible();
   await panel.getByRole("button", { name: "Remove line 2" }).click();
   await expect(panel.getByRole("button", { name: "Remove line 1" })).toHaveCount(0); // one line must stay
-  await admin.getByRole("button", { name: /Save correction/ }).click();
-  await expect(admin.getByText(/Correction saved as .*-SIS-\d{4}-C1/)).toBeVisible();
+  await admin.getByRole("button", { name: /Save changes/ }).click();
+  await expect(admin.getByText(/Changes saved to .*-SIS-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "gloves")).toBe(5);
   expect(await stock(farmId, "drill")).toBe(4);
 });
@@ -160,8 +160,8 @@ test("Admin Correct: Slip details (No., date, Truck No., M/s, Remarks) and line 
   const earlier = addDays(today(), -2);
   await signIn(page, { role: "admin" });
   await page.goto(`/admin/slips/${encodeURIComponent(igp.id)}`);
-  await page.getByRole("button", { name: /^Correct/ }).click();
-  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save correction/ }) });
+  await page.getByRole("button", { name: /^Edit slip/ }).click();
+  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save changes/ }) });
   const details = panel.getByRole("group", { name: /Slip details/ });
   await expect(details.getByLabel(/Truck No/)).toHaveValue("LES-1");
   await details.getByLabel(/^No\./).fill(newNo);
@@ -171,11 +171,12 @@ test("Admin Correct: Slip details (No., date, Truck No., M/s, Remarks) and line 
   await details.getByLabel(/Remarks/).fill("Header fixed");
   await panel.getByLabel("1. Weight").fill("40");
   await panel.getByLabel(/Reason/).fill("Typed wrong");
-  await page.getByRole("button", { name: /Save correction/ }).click();
-  await expect(page.getByText(/Correction saved as .*-IGP-\d{4}-C1/)).toBeVisible();
+  await page.getByRole("button", { name: /Save changes/ }).click();
+  await expect(page.getByText(/Changes saved to .*-IGP-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "drill")).toBe(2);
 
-  await page.goto(`/admin/slips/${encodeURIComponent(`${igp.no}-C1`)}`);
+  // Same slip, same page: the changes show on it, with who edited it and why.
+  await expect(page.getByText(/Edited on .* by .*Reason: Typed wrong/)).toBeVisible();
   await expect(page.getByText("LES-2")).toBeVisible();
   await expect(page.getByText("New Traders")).toBeVisible();
   await expect(page.getByText("Header fixed")).toBeVisible();
@@ -187,11 +188,11 @@ test("Admin Correct with nothing changed says so", async ({ page }) => {
   const sis = await saveSIS({ ...base(), farmId, lines: [{ itemId: "drill", qty: 1 }] });
   await signIn(page, { role: "admin" });
   await page.goto(`/admin/slips/${encodeURIComponent(sis.id)}`);
-  await page.getByRole("button", { name: /^Correct/ }).click();
-  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save correction/ }) });
+  await page.getByRole("button", { name: /^Edit slip/ }).click();
+  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save changes/ }) });
   await panel.getByLabel("1. Purpose of Use").fill("Shed 3");
   await panel.getByLabel(/Reason/).fill("Purpose missed");
-  await page.getByRole("button", { name: /Save correction/ }).click();
-  await expect(page.getByText(/Correction saved as .*-SIS-\d{4}-C1/)).toBeVisible();
+  await page.getByRole("button", { name: /Save changes/ }).click();
+  await expect(page.getByText(/Changes saved to .*-SIS-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "drill")).toBe(1);
 });

@@ -121,7 +121,7 @@ test("Admin: Daily Report in the type filter, detail shows every field + eggs to
     await expect(body.locator("tr").filter({ has: page.getByText(label, { exact: true }) }).locator("td").last()).toHaveText(n);
   }
   await expect(body).toContainText("Admin view test");
-  await expect(page.getByRole("button", { name: /^Correct/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Edit slip/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Cancel slip/ })).toBeVisible();
 
   await page.goto(`/print/${encodeURIComponent(slip.id)}`);
