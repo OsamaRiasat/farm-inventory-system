@@ -1,6 +1,7 @@
 // T09 screens: a missed item on a saved slip (farm asks, Admin adds), and a Daily Report's counts corrected.
 import { expect, test } from "@playwright/test";
 import { addDays, today } from "@/lib/dates";
+import { correctSlip } from "@/server/services/corrections";
 import { saveDR, saveIGP, saveSIS } from "@/server/services/slips";
 import { stock, testFarm, testFarmUser, unique } from "./db";
 import { signIn, userPage } from "./helpers";
@@ -195,4 +196,20 @@ test("Admin Correct with nothing changed says so", async ({ page }) => {
   await page.getByRole("button", { name: /Save changes/ }).click();
   await expect(page.getByText(/Changes saved to .*-SIS-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "drill")).toBe(1);
+});
+
+// T13: an edit changes the slip itself, so a slip can change under an open Edit panel (its own save, another Admin).
+test("Edit panel open while the slip changes (a line added): the panel starts again, no crash", async ({ page }) => {
+  const farmId = await testFarm({ drill: 5, gloves: 5 });
+  const sis = await saveSIS({ ...base(), farmId, lines: [{ itemId: "drill", qty: 1 }] });
+  await signIn(page, { role: "admin" });
+  await page.goto(`/admin/slips/${encodeURIComponent(sis.id)}`);
+  await page.getByRole("button", { name: /^Edit slip/ }).click();
+  const panel = page.locator("form").filter({ has: page.getByRole("button", { name: /Save changes/ }) });
+  await expect(panel.getByLabel(/^1\. Drill/)).toBeVisible();
+
+  await correctSlip({ slipId: sis.id, lines: [], add: [{ itemId: "gloves", qty: 2 }], reason: "other Admin", by: "Admin" });
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange"))); // back to the tab → refetch
+  await expect(panel.getByLabel(/^2\. Glove/)).toBeVisible();
+  await expect(page.getByText("This page couldn’t load")).toHaveCount(0);
 });

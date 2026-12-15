@@ -5,6 +5,7 @@ import { errorResponse } from "@/server/route";
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { username?: unknown; password?: unknown };
   const session = await login(String(b.username ?? ""), String(b.password ?? ""));
+  if (session === "locked") return errorResponse(429, "err.tooManyTries");
   if (!session) return errorResponse(400, "err.wrongLogin");
   (await cookies()).set(SESSION_COOKIE, session.token, {
     httpOnly: true,

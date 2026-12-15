@@ -138,6 +138,12 @@ Update this file at the end of each work session: what's done, what's next, deci
   - `correctSlip` now updates the slip itself (same id / No., stays saved) and rewrites its stock movements; no more `-C1` slips. Slip page lists each edit (who, when, reason). Buttons "Edit slip" / "Save changes". Old `-C1` data untouched. No migration. Plan `docs/plans/T13-edit-in-place.md`.
   - Tests updated for the new behaviour; 149/149 pass.
 
+- 2026-12-15 — **T14 simple passwords + T15 AW-04 / AW-05 swap** (built and rehearsed locally; production run pending).
+  - T14: password minimum 4 (A10 + server); wrong-password lockout (5 in a row → 15 min, per username; `User.failedLogins` / `lockedUntil`, migration `20261215000001_login_lockout`); `scripts/set-passwords.ts` (random 6-digit per login, dry run by default).
+  - T15: `scripts/swap-farms.ts aw04 aw05` swaps code, name, logins and every stored system number (AW04- ↔ AW05-, audit log too), dry run by default with checks. Plans in `docs/plans/T14-…`, `T15-…`.
+  - Fix (T13 follow-up): an edit that adds a line crashed the slip page when the Return unused dialog was mounted (its boxes were per old line); the Edit panel also restarts when the slip changes under it. Regression test in `correct-add.spec.ts`.
+  - 152/152 pass, twice.
+
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
 - [ ] Item requests: show the farm its rejected requests + the Admin's note (now only the audit log has it)

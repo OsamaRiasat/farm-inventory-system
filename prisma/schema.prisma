@@ -130,6 +130,9 @@ model User {
   farm         Farm?     @relation(fields: [farmId], references: [id])
   phone        String    @default("")
   active       Boolean   @default(true)
+  /// Wrong passwords in a row (T14); 5 → locked for 15 minutes. Reset by a good sign-in or a new password.
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
   sessions     Session[]
 }
 

@@ -3,7 +3,8 @@ import { required } from "@/lib/validation";
 
 // A10 user rules: the Admin's form checks these, and the server runs the same schemas before saving.
 
-export const PASSWORD_MIN = 8;
+// T14: the client uses short number passwords; wrong-password lockout (src/server/auth.ts) guards them.
+export const PASSWORD_MIN = 4;
 
 const password = z.string().min(PASSWORD_MIN, "err.passwordShort");
 

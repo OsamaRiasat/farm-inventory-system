@@ -60,7 +60,7 @@ export function ReturnUnusedDialog({ slip, items, lines, by, onSaved }: Props & 
 
   async function save() {
     if (mutation.isPending) return;
-    const picked = qtys.flatMap((q, lineIndex) => {
+    const picked = Array.from(qtys, (q) => q ?? "").flatMap((q, lineIndex) => {
       const qty = parseQty(q);
       return q.trim() && qty !== null ? [{ lineIndex, qty }] : q.trim() ? [{ lineIndex, qty: NaN }] : [];
     });
@@ -128,7 +128,8 @@ export function ReturnUnusedDialog({ slip, items, lines, by, onSaved }: Props & 
               const item = items.get(l.itemId);
               const unit = item ? t(`unit.${item.unit}`).en : "";
               const left = returnable(l);
-              const qty = parseQty(qtys[i]);
+              // T13: an edit can add a line after this dialog was set up; its box starts empty.
+              const qty = parseQty(qtys[i] ?? "");
               const onHand = stock?.get(l.itemId);
               const lineError = lineErrors[i];
               return (
@@ -161,9 +162,13 @@ export function ReturnUnusedDialog({ slip, items, lines, by, onSaved }: Props & 
                       </span>
                       <QtyInput
                         name={`lines.${i}.qty`}
-                        value={qtys[i]}
+                        value={qtys[i] ?? ""}
                         onChange={(v) => {
-                          setQtys((prev) => prev.map((x, j) => (j === i ? v : x)));
+                          setQtys((prev) => {
+                            const next = [...prev];
+                            next[i] = v;
+                            return next;
+                          });
                           setLineErrors((prev) => {
                             const next = { ...prev };
                             delete next[i];

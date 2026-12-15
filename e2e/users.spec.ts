@@ -44,7 +44,7 @@ test("the Admin adds a Farm User who can then sign in; duplicate username and ba
   const bad = async (data: object) => (await (await request.post("/api/users", { data })).json()).error.id;
   expect(await bad({ name: "X", username: "has space", role: "admin", active: true, password: DEMO_PASSWORD })).toBe("err.usernameChars");
   expect(await bad({ name: "X", username: unique("u"), role: "farm", active: true, password: DEMO_PASSWORD })).toBe("err.pickFarm");
-  expect(await bad({ name: "X", username: unique("u"), role: "admin", active: true, password: "short" })).toBe("err.passwordShort");
+  expect(await bad({ name: "X", username: unique("u"), role: "admin", active: true, password: "123" })).toBe("err.passwordShort");
 
   const farm = await playwright.request.newContext({ baseURL });
   expect((await login(farm, username)).ok()).toBe(true);
@@ -70,7 +70,7 @@ test("a new password signs the user out everywhere; the old password stops worki
   await login(farm, username);
   expect((await farm.get("/api/farms")).ok()).toBe(true);
 
-  const short = await request.post(`/api/users/${user.id}/password`, { data: { password: "1234567" } });
+  const short = await request.post(`/api/users/${user.id}/password`, { data: { password: "123" } });
   expect((await short.json()).error.id).toBe("err.passwordShort");
   expect((await request.post(`/api/users/${user.id}/password`, { data: { password: NEW_PASSWORD } })).ok()).toBe(true);
 
@@ -83,6 +83,43 @@ test("a new password signs the user out everywhere; the old password stops worki
   expect((await login(farm, username, NEW_PASSWORD)).ok()).toBe(true);
   expect(await db().auditEntry.count({ where: { action: "set_password", recordId: user.id } })).toBe(1);
   await farm.dispose();
+});
+
+test("T14: a 6-digit number password works; 5 wrong in a row lock the username for 15 minutes; a new password unlocks it", async ({ request, playwright, baseURL }) => {
+  const farmId = await testFarm();
+  const username = unique("u");
+  await login(request, "admin");
+  const user = await (await request.post("/api/users", { data: { name: "Keeper", username, role: "farm", farmId, active: true, password: "482913" } })).json();
+  const farm = await playwright.request.newContext({ baseURL });
+  expect((await login(farm, username, "482913")).ok()).toBe(true);
+
+  for (let i = 0; i < 4; i++) expect((await login(farm, username, "000000")).status()).toBe(400);
+  // A good sign-in clears the count…
+  expect((await login(farm, username, "482913")).ok()).toBe(true);
+  for (let i = 0; i < 4; i++) expect((await login(farm, username, "111111")).status()).toBe(400);
+  // …the 5th wrong one in a row locks, and then even the right password waits.
+  const fifth = await login(farm, username, "111111");
+  expect(fifth.status()).toBe(429);
+  expect((await fifth.json()).error.id).toBe("err.tooManyTries");
+  expect((await login(farm, username, "482913")).status()).toBe(429);
+  const row = await db().user.findUniqueOrThrow({ where: { id: user.id } });
+  expect(row.lockedUntil!.getTime() - Date.now()).toBeGreaterThan(14 * 60_000);
+  // The Admin setting a new password unlocks.
+  expect((await request.post(`/api/users/${user.id}/password`, { data: { password: "7351" } })).ok()).toBe(true);
+  expect((await login(farm, username, "7351")).ok()).toBe(true);
+  await farm.dispose();
+});
+
+test("login screen says so when a username is locked", async ({ page }) => {
+  const farmId = await testFarm();
+  const username = unique("u");
+  await saveUser({ name: "Keeper", username, role: "farm", farmId, active: true, password: "482913", by: "Admin", byUserId: "u-admin" });
+  await db().user.update({ where: { username }, data: { lockedUntil: new Date(Date.now() + 15 * 60_000) } });
+  await page.goto("/login");
+  await page.locator('input[name="username"]').fill(username);
+  await page.locator('input[name="password"]').fill("482913");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Too many wrong passwords. Try again in 15 minutes")).toBeVisible();
 });
 
 test("a deactivated user is signed out and can't sign in", async ({ request, playwright, baseURL }) => {

@@ -28,8 +28,8 @@ export function LoginForm() {
     setError(null);
     try {
       const session = await signIn(String(form.get("username") ?? ""), String(form.get("password") ?? ""));
-      if (!session) {
-        setError("err.wrongLogin");
+      if (!session || session === "locked") {
+        setError(session === "locked" ? "err.tooManyTries" : "err.wrongLogin");
         passwordRef.current?.select();
         return;
       }

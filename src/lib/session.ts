@@ -33,7 +33,8 @@ export function useSession(): Session | null | undefined {
 }
 
 /** Signs in; returns the session, or null for a wrong username / password. */
-export async function signIn(username: string, password: string): Promise<Session | null> {
+/** null = wrong username / password; "locked" = too many wrong passwords, wait 15 minutes. */
+export async function signIn(username: string, password: string): Promise<Session | null | "locked"> {
   const res = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,6 +42,7 @@ export async function signIn(username: string, password: string): Promise<Sessio
     credentials: "same-origin",
   });
   if (res.status === 400) return null;
+  if (res.status === 429) return "locked";
   if (!res.ok) throw new Error(`login ${res.status}`);
   return (await res.json()) as Session;
 }

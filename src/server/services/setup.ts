@@ -299,7 +299,7 @@ export function setUserPassword(input: { id: string; password: string; by: strin
   return inTx(async (tx) => {
     const row = await tx.user.findUnique({ where: { id: input.id } });
     if (!row) throw new ApiError("err.notFound");
-    await tx.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(password) } });
+    await tx.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(password), failedLogins: 0, lockedUntil: null } });
     await tx.session.deleteMany({ where: { userId: row.id, ...(input.keepSessionId ? { NOT: { id: input.keepSessionId } } : {}) } });
     await audit(tx, { user: input.by, farmId: row.farmId ?? undefined, action: "set_password", recordId: row.id, recordNo: row.username });
     return toUser(row);

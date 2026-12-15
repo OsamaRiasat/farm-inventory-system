@@ -197,8 +197,9 @@ function SlipDetailView({
 
       {mode === "admin" && correcting && correctable && (!requestId || requests.data) && (
         <CorrectPanel
-          // Opened from A6: start again once the request has loaded, so it is pre-filled.
-          key={request?.id ?? "none"}
+          // Opened from A6: start again once the request has loaded, so it is pre-filled. Also start again when the slip
+          // itself changes (T13: an edit changes this slip — its lines must match the panel's boxes, or it would crash).
+          key={`${request?.id ?? "none"}:${JSON.stringify(s)}`}
           slip={s}
           items={items}
           request={request}
