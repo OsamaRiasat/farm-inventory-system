@@ -11,6 +11,8 @@
 //
 //   npx tsx scripts/swap-farms.ts aw04 aw05            # dry run: does it all in a transaction, prints checks, rolls back
 //   npx tsx scripts/swap-farms.ts aw04 aw05 --apply    # same, and commits
+//   --keep-names   leave the farms' names alone (production, 15 Dec 2026: the names had already been swapped by hand
+//                  in Admin → Farms; only codes, logins and numbers were still the wrong way round)
 //
 // DATABASE_URL picks the database. Takes both farms' save locks, so no slip saves for them while it runs.
 
@@ -20,7 +22,8 @@ import { slipPrefix } from "@/lib/slip-rules";
 import { db, type Tx } from "@/server/db";
 
 const BY = "Developer (AW-04 / AW-05 swap, T15)";
-const REASON = "Farm labels were the wrong way round: code, name, login and system numbers swapped";
+const reasonOf = (keepNames: boolean) =>
+  `Farm labels were the wrong way round: code, ${keepNames ? "" : "name, "}login and system numbers swapped`;
 
 class DryRun extends Error {}
 
@@ -88,8 +91,11 @@ async function snapshot(tx: Tx) {
 async function main() {
   const [a, b] = process.argv.slice(2).filter((x) => !x.startsWith("--"));
   const apply = process.argv.includes("--apply");
+  const keepNames = process.argv.includes("--keep-names");
   if (!a || !b || a === b) throw new Error("Usage: swap-farms.ts <farmId> <farmId> [--apply]");
-  console.log(`Database: ${new URL(process.env.DATABASE_URL ?? "postgres://unset").host} — ${apply ? "APPLY" : "dry run (rolled back)"}`);
+  console.log(
+    `Database: ${new URL(process.env.DATABASE_URL ?? "postgres://unset").host} — ${apply ? "APPLY" : "dry run (rolled back)"}${keepNames ? ", names kept" : ""}`,
+  );
 
   try {
     await db().$transaction(
@@ -116,8 +122,8 @@ async function main() {
 
         // Farm code (unique) and name.
         await tx.farm.update({ where: { id: a }, data: { code: `~swap~${A.code}` } });
-        await tx.farm.update({ where: { id: b }, data: { code: A.code, name: A.name } });
-        await tx.farm.update({ where: { id: a }, data: { code: B.code, name: B.name } });
+        await tx.farm.update({ where: { id: b }, data: { code: A.code, ...(keepNames ? {} : { name: A.name }) } });
+        await tx.farm.update({ where: { id: a }, data: { code: B.code, ...(keepNames ? {} : { name: B.name }) } });
         // Logins (username unique) and names; both sign in again.
         for (const p of people) await tx.user.update({ where: { id: p.u.id }, data: { username: `~swap~${p.u.username}` } });
         for (const p of people) await tx.user.update({ where: { id: p.u.id }, data: { username: p.username, name: p.name } });
@@ -144,7 +150,7 @@ async function main() {
         await tx.$executeRawUnsafe(`ALTER TABLE "AuditEntry" ENABLE TRIGGER audit_entry_append_only`);
         for (const [f, from, to] of [[A, A.code, B.code], [B, B.code, A.code]] as const) {
           await tx.auditEntry.create({
-            data: { at: nowStamp(), user: BY, farmId: f.id, action: "setup", recordId: f.id, recordNo: to, old: from, new: to, reason: REASON },
+            data: { at: nowStamp(), user: BY, farmId: f.id, action: "setup", recordId: f.id, recordNo: to, old: from, new: to, reason: reasonOf(keepNames) },
           });
         }
 
