@@ -72,7 +72,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T13 | High | deployed | s-t13-edit | 2026-12-15 17:15 | 307e42f | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
 | T14 | High | deployed | s-t14-pw | 2026-12-15 17:33 | 549a681 | pass 12-15 17:33 | Simple number passwords on production (+ wrong-password lockout) | docs/plans/T14-simple-passwords.md | — |
 | T15 | High | deployed | s-t15-swap | 2026-12-15 17:33 | 549a681 | pass 12-15 17:33 | Swap AW-04 and AW-05 data on production | docs/plans/T15-swap-aw04-aw05-data.md | — |
-| T16 | High | worked | s-t16-class | 2026-12-23 14:34 | — | — | Class (Permanent / Discarded / Temporary) on IGP / OGP / SIS lines + wider number boxes | docs/plans/T16-item-class.md | — |
+| T16 | High | deployed | s-t16-class | 2026-12-23 14:43 | 5610d2b | — | Class (Permanent / Discarded / Temporary) on IGP / OGP / SIS lines + wider number boxes | docs/plans/T16-item-class.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -193,3 +193,5 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-23 14:34 · T16 · working → worked · by s-t16-class · class per line + wider boxes; full suite green (164) in two halves; NOT committed; Neon migration 20261223000000_item_class needed before push
 - 2026-12-23 14:34 · T16 · note · by s-t16-class · correction: 1 journey test (Admin edits class) still failing, being looked at
 - 2026-12-23 14:35 · T16 · note · by s-t16-class · fixed: that test now uses its own slip. Every test has passed on the final app build (full run in two halves, then reruns of excel / journeys / data after test-only fixes). Not committed; Neon migration first
+- 2026-12-23 14:43 · T16 · worked → committed · by s-t16-class · commit 5610d2b
+- 2026-12-23 14:43 · T16 · committed → deployed · by s-t16-class · migrate deploy on Neon ok, then pushed; Vercel production Ready. Live signed-in check not done
