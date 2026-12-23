@@ -103,6 +103,7 @@ export function toSlip(r: SlipRow): Slip {
             qtyReceived: num(l.qtyReceived),
             weightKg: opt(l.weightKg),
             bags: opt(l.bags),
+            itemClass: opt(l.itemClass),
           }),
         ),
         remarks: opt(r.remarks),
@@ -120,7 +121,7 @@ export function toSlip(r: SlipRow): Slip {
         transferId: opt(r.transferId),
         driverName: opt(r.driverName),
         vehicleNo: opt(r.vehicleNo),
-        lines: r.lines.map((l) => clean({ itemId: l.itemId, qty: num(l.qty), weightKg: opt(l.weightKg), bags: opt(l.bags) })),
+        lines: r.lines.map((l) => clean({ itemId: l.itemId, qty: num(l.qty), weightKg: opt(l.weightKg), bags: opt(l.bags), itemClass: opt(l.itemClass) })),
         remarks: opt(r.remarks),
       });
     case "SIS":
@@ -137,6 +138,7 @@ export function toSlip(r: SlipRow): Slip {
             purpose: opt(l.purpose),
             shedId: opt(l.shedId),
             addToStock: l.addToStock ? (true as const) : undefined,
+            itemClass: opt(l.itemClass),
           }),
         ),
       };
@@ -232,6 +234,7 @@ export function slipLineData(s: Slip): Prisma.SlipLineCreateManyInput[] {
         qtyReceived: l.qtyReceived,
         weightKg: l.weightKg ?? null,
         bags: l.bags ?? null,
+        itemClass: l.itemClass ?? null,
       }));
     case "OGP":
       return s.lines.map((l, index) => ({
@@ -241,6 +244,7 @@ export function slipLineData(s: Slip): Prisma.SlipLineCreateManyInput[] {
         qty: l.qty,
         weightKg: l.weightKg ?? null,
         bags: l.bags ?? null,
+        itemClass: l.itemClass ?? null,
       }));
     case "SIS":
       return s.lines.map((l, index) => ({
@@ -249,6 +253,7 @@ export function slipLineData(s: Slip): Prisma.SlipLineCreateManyInput[] {
         itemId: l.itemId,
         qty: l.qty,
         bags: l.bags ?? null,
+        itemClass: l.itemClass ?? null,
         ledgerFolio: l.ledgerFolio ?? null,
         purpose: l.purpose ?? null,
         shedId: l.shedId ?? null,
@@ -327,6 +332,7 @@ export function toCorrection(r: Prisma.CorrectionRequestModel): CorrectionReques
     requestedQty: opt(r.requestedQty),
     itemId: opt(r.itemId),
     bags: opt(r.bags),
+    itemClass: opt(r.itemClass),
     drCounts: r.drCounts ? (r.drCounts as DrCounts) : undefined,
     reason: r.reason,
     requestedBy: r.requestedBy,

@@ -6,12 +6,14 @@ import { FileSpreadsheet, Printer } from "lucide-react";
 import { useState } from "react";
 import { Bi } from "@/components/layout/bi";
 import { TypeChip } from "@/components/layout/type-chip";
+import { ClassNames, classNamesEn, ClassSelect } from "@/components/slip/class-select";
 import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
 import { useItemMap, useStockCard } from "@/lib/api/queries";
 import { addDays, fmtDate, today } from "@/lib/dates";
 import { addTableSheet, downloadXlsx, type XlsxColumn, type XlsxRow } from "@/lib/export";
 import { fmtQty } from "@/lib/format";
 import { t, type MsgId } from "@/lib/i18n";
+import type { ItemClass } from "@/types/domain";
 
 type Range = { from: string; to: string };
 
@@ -34,6 +36,7 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
   const card = useStockCard(farmId, itemId);
   const items = useItemMap();
   const item = items.get(itemId);
+  const [itemClass, setItemClass] = useState<ItemClass | "">("");
   const [range, setRange] = useState<Range>({ from: "", to: "" });
 
   if (card.isError) return <LoadError onRetry={() => card.refetch()} />;
@@ -42,9 +45,10 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
   const all = card.data;
   const balance = all.at(-1)?.balance ?? 0;
   const unit = t(`unit.${item.unit}`).en;
-  const inRange = all.filter((m) => (!range.from || m.date >= range.from) && (!range.to || m.date <= range.to));
+  const inRange = all.filter((m) => (!range.from || m.date >= range.from) && (!range.to || m.date <= range.to) && (!itemClass || m.itemClass === itemClass));
   const before = range.from ? all.filter((m) => m.date < range.from) : [];
-  const opening = range.from ? (before.at(-1)?.balance ?? 0) : null;
+  // With a class picked only its rows show, so there is no opening balance; each row keeps the item's balance after it.
+  const opening = range.from && !itemClass ? (before.at(-1)?.balance ?? 0) : null;
   const rows = [...inRange].reverse();
   const totalIn = inRange.reduce((n, m) => n + m.qtyIn, 0);
   const totalOut = inRange.reduce((n, m) => n + m.qtyOut, 0);
@@ -59,6 +63,7 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
       { header: "Date", width: 12 },
       { header: "No.", width: 24 },
       { header: "Type", width: 8 },
+      { header: "Class", width: 14 },
       { header: `In (${unit})`, width: 12, kind: "qty" },
       { header: `Out (${unit})`, width: 12, kind: "qty" },
       ...(feed ? [{ header: "Bags", width: 8, kind: "qty" } as const] : []),
@@ -66,15 +71,15 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
     ];
     const bagsCell = (m?: (typeof all)[number]) => (feed ? [m?.bags ?? ""] : []);
     const rows: XlsxRow[] = [
-      ...(opening !== null ? [[fmtDate(range.from), "Opening balance", "", "", "", ...bagsCell(), opening]] : []),
-      ...inRange.map((m) => [fmtDate(m.date), label(m), kindLabel(m), m.qtyIn || "", m.qtyOut || "", ...bagsCell(m), m.balance]),
-      { total: ["", "Total", "", totalIn, totalOut, ...bagsCell(), inRange.at(-1)?.balance ?? opening ?? ""] },
+      ...(opening !== null ? [[fmtDate(range.from), "Opening balance", "", "", "", "", ...bagsCell(), opening]] : []),
+      ...inRange.map((m) => [fmtDate(m.date), label(m), kindLabel(m), m.itemClass ? classNamesEn([m.itemClass]) : "", m.qtyIn || "", m.qtyOut || "", ...bagsCell(m), m.balance]),
+      { total: ["", "Total", "", "", totalIn, totalOut, ...bagsCell(), itemClass ? "" : (inRange.at(-1)?.balance ?? opening ?? "")] },
     ];
     const from = range.from ? fmtDate(range.from) : "Start";
     const to = fmtDate(range.to || today());
     void downloadXlsx(`${farmId} ${item.name} ${range.from || "start"} to ${range.to || today()}`, (wb) =>
       addTableSheet(wb, "Stock card", {
-        title: [`${item.name}${item.nameUr ? ` — ${item.nameUr}` : ""}`, `Item No. ${item.number} · ${item.category} · Unit: ${unit}`, `${from} – ${to}`],
+        title: [`${item.name}${item.nameUr ? ` — ${item.nameUr}` : ""}`, `Item No. ${item.number} · ${item.category} · Unit: ${unit}`, `${from} – ${to}${itemClass ? ` · Class: ${classNamesEn([itemClass])}` : ""}`],
         columns,
         rows,
       }),
@@ -138,6 +143,10 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
             onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
           />
         </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <Bi id="line.class" />
+          <ClassSelect className="input min-h-10 w-auto" value={itemClass} empty="filter.allClasses" onChange={setItemClass} />
+        </label>
         <span className="flex-1" />
         <button type="button" className="btn" onClick={exportExcel}>
           <FileSpreadsheet size={18} aria-hidden />
@@ -148,9 +157,15 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
           <Bi id="export.pdf" inline />
         </button>
       </div>
-      {(range.from || range.to) && (
+      {(range.from || range.to || itemClass) && (
         <p className="num hidden text-sm print:block">
           {range.from ? fmtDate(range.from) : "…"} – {fmtDate(range.to || today())}
+          {itemClass && (
+            <>
+              {" · "}
+              <ClassNames classes={[itemClass]} />
+            </>
+          )}
         </p>
       )}
 
@@ -168,6 +183,9 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
                 </th>
                 <th>
                   <Bi id="col.no" />
+                </th>
+                <th>
+                  <Bi id="line.class" />
                 </th>
                 <th className="text-right">
                   <Bi id="card.in" />
@@ -205,6 +223,7 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
                       </Link>
                     )}
                   </td>
+                  <td>{m.itemClass && <ClassNames classes={[m.itemClass]} />}</td>
                   <td className="num text-right text-igp">{m.qtyIn ? `+${fmtQty(m.qtyIn)}` : ""}</td>
                   <td className="num text-right text-ogp">{m.qtyOut ? `−${fmtQty(m.qtyOut)}` : ""}</td>
                   <td className="num text-right font-semibold">{fmtQty(m.balance)}</td>
@@ -218,14 +237,15 @@ export function StockCard({ farmId, itemId, slipHrefBase }: { farmId: string; it
                   </td>
                   <td />
                   <td />
+                  <td />
                   <td className="num text-right font-semibold">{fmtQty(opening)}</td>
                 </tr>
               )}
             </tbody>
-            {(range.from || range.to) && (
+            {(range.from || range.to || itemClass) && (
               <tfoot>
                 <tr className="font-semibold">
-                  <td colSpan={2}>
+                  <td colSpan={3}>
                     <Bi id="card.total" inline />
                   </td>
                   <td className="num text-right text-igp">{totalIn ? `+${fmtQty(totalIn)}` : ""}</td>

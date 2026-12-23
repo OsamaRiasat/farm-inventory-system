@@ -2,10 +2,11 @@
 
 import { X } from "lucide-react";
 import { Bi } from "@/components/layout/bi";
+import { ClassSelect } from "@/components/slip/class-select";
 import { ItemPicker } from "@/components/slip/item-picker";
 import { useItemMap, useItems } from "@/lib/api/queries";
 import { tInline } from "@/lib/i18n";
-import type { Farm, SlipStatus, SlipType } from "@/types/domain";
+import type { Farm, ItemClass, SlipStatus, SlipType } from "@/types/domain";
 import { FarmPicker } from "./farm-picker";
 
 export type Filters = {
@@ -17,8 +18,9 @@ export type Filters = {
   no?: string;
   status?: SlipStatus;
   category?: string;
+  itemClass?: ItemClass;
 };
-type Field = "no" | "farm" | "dates" | "type" | "item" | "status" | "category";
+type Field = "no" | "farm" | "dates" | "type" | "item" | "status" | "category" | "class";
 
 /** C11 filter bar: the same filters on every admin list and report. "/" focuses the No. search. */
 export function FilterBar({
@@ -37,7 +39,7 @@ export function FilterBar({
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
   const has = (f: Field) => fields.includes(f);
   const active = fields.some((f) => {
-    const keys: Record<Field, (keyof Filters)[]> = { no: ["no"], farm: ["farmId"], dates: ["from", "to"], type: ["type"], item: ["itemId"], status: ["status"], category: ["category"] };
+    const keys: Record<Field, (keyof Filters)[]> = { no: ["no"], farm: ["farmId"], dates: ["from", "to"], type: ["type"], item: ["itemId"], status: ["status"], category: ["category"], class: ["itemClass"] };
     return keys[f].some((k) => value[k]);
   });
 
@@ -112,6 +114,12 @@ export function FilterBar({
               </option>
             ))}
           </select>
+        </label>
+      )}
+      {has("class") && (
+        <label className="flex w-44 flex-col gap-1">
+          <Bi id="line.class" />
+          <ClassSelect className="input min-h-10" value={value.itemClass ?? ""} empty="filter.allClasses" onChange={(c) => set({ itemClass: c || undefined })} />
         </label>
       )}
       {has("item") && (

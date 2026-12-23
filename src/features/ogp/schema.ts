@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bags, checkBags, checkItem, checkSlipBase, checkStock, optionalText, positiveQty, remarks, slipBase, text, type RuleContext } from "@/lib/validation";
+import { bags, checkBags, checkItem, checkSlipBase, checkStock, itemClass, optionalText, positiveQty, remarks, slipBase, text, type RuleContext } from "@/lib/validation";
 
 const destination = z.discriminatedUnion(
   "kind",
@@ -22,7 +22,7 @@ export function ogpSchema(rules: RuleContext) {
       driverName: optionalText,
       vehicleNo: optionalText,
       lines: z
-        .array(z.object({ itemId: z.string(), qty: positiveQty, weightKg: z.number().min(0).optional(), bags }))
+        .array(z.object({ itemId: z.string(), qty: positiveQty, weightKg: z.number().min(0).optional(), bags, itemClass }))
         .min(1, "err.noLines"),
       remarks,
     })

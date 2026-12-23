@@ -6,6 +6,9 @@ export type Unit = (typeof UNITS)[number];
 /** DR = Daily Report (eggs and trays, once a day per farm — T07). */
 export type SlipType = "IGP" | "OGP" | "SIS" | "DR";
 export const SLIP_TYPES = ["IGP", "OGP", "SIS", "DR"] as const satisfies readonly SlipType[];
+/** Class of an item on an IGP / OGP / SIS line (T16). Optional, recorded only: stock is not split by it. */
+export const ITEM_CLASSES = ["permanent", "discarded", "temporary"] as const;
+export type ItemClass = (typeof ITEM_CLASSES)[number];
 export type SlipStatus = "saved" | "corrected" | "cancelled";
 export type FarmType = "breeder" | "layer" | "hatchery";
 
@@ -66,7 +69,7 @@ export interface IGP extends SlipBase {
   challanNo?: string;
   challanDate?: string;
   /** bags: feed items only (`Item.isFeed`), typed next to the KG — client #26. */
-  lines: { itemId: string; qtyChallan: number; qtyReceived: number; weightKg?: number; bags?: number }[];
+  lines: { itemId: string; qtyChallan: number; qtyReceived: number; weightKg?: number; bags?: number; itemClass?: ItemClass }[];
   /** Optional free note for the whole slip (Urdu or English, ≤ 200 characters). Kept as first saved. */
   remarks?: string;
 }
@@ -77,7 +80,7 @@ export interface OGP extends SlipBase {
   transferId?: string;
   driverName?: string;
   vehicleNo?: string;
-  lines: { itemId: string; qty: number; weightKg?: number; bags?: number }[];
+  lines: { itemId: string; qty: number; weightKg?: number; bags?: number; itemClass?: ItemClass }[];
   /** Optional free note for the whole slip (Urdu or English, ≤ 200 characters). Kept as first saved. */
   remarks?: string;
 }
@@ -91,7 +94,7 @@ export interface SIS extends SlipBase {
    * addToStock: the line puts the qty INTO stock instead of taking it out (per-line "+ Add" toggle, 15 Dec 2026).
    * Off (the default) = issued, stock down. Such a line can't be returned (nothing went out).
    */
-  lines: { itemId: string; qty: number; bags?: number; ledgerFolio?: string; purpose?: string; shedId?: string; addToStock?: true }[];
+  lines: { itemId: string; qty: number; bags?: number; ledgerFolio?: string; purpose?: string; shedId?: string; addToStock?: true; itemClass?: ItemClass }[];
 }
 
 /**
@@ -111,7 +114,7 @@ export interface DR extends SlipBase {
   eggsBox: number;
   emptyBags: number;
   /** Eggs, Hatching, Market and Discarded Eggs added to stock (derived by the server, never typed). No bags: `never` keeps `line.bags` readable on any slip. */
-  lines: { itemId: string; qty: number; bags?: never }[];
+  lines: { itemId: string; qty: number; bags?: never; itemClass?: never }[];
   remarks?: string;
 }
 
@@ -195,6 +198,7 @@ export interface CorrectionRequest {
   requestedQty?: number;
   itemId?: string;
   bags?: number;
+  itemClass?: ItemClass;
   drCounts?: DrCounts;
   reason: string;
   requestedBy: string;

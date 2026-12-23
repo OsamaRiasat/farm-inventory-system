@@ -4,7 +4,7 @@ import { OgpForm } from "@/features/ogp/ogp-form";
 // F4 — New Outward Gate Pass.
 export default function NewOgpPage() {
   return (
-    <SlipScreen>
+    <SlipScreen wide>
       <OgpForm />
     </SlipScreen>
   );

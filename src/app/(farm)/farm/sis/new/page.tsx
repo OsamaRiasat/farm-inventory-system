@@ -4,7 +4,7 @@ import { SisForm } from "@/features/sis/sis-form";
 // F5 — New Stock Issue Slip.
 export default function NewSisPage() {
   return (
-    <SlipScreen>
+    <SlipScreen wide>
       <SisForm />
     </SlipScreen>
   );

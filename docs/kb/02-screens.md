@@ -52,6 +52,7 @@
 | Line: Qty As Per Delivery Challan | C2 | Yes | > 0 |
 | Line: Qty Actual Received | C2 | Yes | ≥ 0; less than challan → amber row "Short by 3" |
 | Line: Bags | Whole number, **Feed All only** (`isFeed`) | Feed: Yes | ≥ 1, "Enter the number of bags". Stock stays in KG; bags are recorded, not converted (client #26). Other items: empty cell, not focusable |
+| Line: Class | Permanent / Discarded / Temporary | No | T16; also on OGP, SIS and receive (there pre-filled from the OGP). Shown on the slip / print when a line has one; filter on A2, F6, stock card and reports |
 | Line: Weight | Number + kg | No | |
 | Remarks | Text, Urdu ok, ≤ 200 characters, after the lines | No | One note for the whole slip |
 

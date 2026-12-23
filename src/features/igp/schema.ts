@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fmtQty } from "@/lib/format";
-import { bags, checkBags, checkItem, checkSlipBase, optionalText, positiveQty, remarks, slipBase, text, zeroOrMore, type RuleContext } from "@/lib/validation";
+import { bags, checkBags, checkItem, checkSlipBase, itemClass, optionalText, positiveQty, remarks, slipBase, text, zeroOrMore, type RuleContext } from "@/lib/validation";
 
 const igpLine = z.object({
   itemId: z.string(),
@@ -8,6 +8,7 @@ const igpLine = z.object({
   qtyReceived: z.number({ error: "err.enterQtyReceived" }).min(0, "err.enterQtyReceived"),
   weightKg: z.number().min(0).optional(),
   bags,
+  itemClass,
 });
 
 /** F2 New IGP. Stock goes up by Qty Actual Received; less than the challan is a shortfall, not an error. */
@@ -45,7 +46,7 @@ export function receiveSchema(rules: RuleContext, sent: { itemId: string; qty: n
     .extend({
       transferId: z.string().min(1),
       lines: z
-        .array(z.object({ qtyReceived: zeroOrMore, weightKg: z.number().min(0).optional(), bags }))
+        .array(z.object({ qtyReceived: zeroOrMore, weightKg: z.number().min(0).optional(), bags, itemClass }))
         .length(sent.length, "err.required"),
       remarks,
     })

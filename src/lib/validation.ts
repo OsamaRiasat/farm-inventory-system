@@ -2,7 +2,7 @@ import { z } from "zod";
 import { fmtQty } from "@/lib/format";
 import { type MsgId, type MsgValues } from "@/lib/i18n";
 import en from "@/messages/en.json";
-import type { Item, SlipType } from "@/types/domain";
+import { ITEM_CLASSES, type Item, type SlipType } from "@/types/domain";
 
 // Shared slip rules. Every message is a message id, so the form and the mock API say the same words.
 
@@ -45,6 +45,9 @@ type Ctx = z.RefinementCtx;
 
 /** Number of bags on a feed line (client #26): a whole number, at least 1. Stock stays in KG. */
 export const bags = z.number({ error: "err.bagsRequired" }).int("err.bagsWhole").min(1, "err.bagsRequired").optional();
+
+/** Permanent / Discarded / Temporary on a line (T16): optional. */
+export const itemClass = z.enum(ITEM_CLASSES).optional();
 
 /** Feed items (`isFeed`) need the number of bags next to the KG. */
 export function checkBags(rules: RuleContext, itemId: string, bags: number | undefined, path: (string | number)[], ctx: Ctx) {

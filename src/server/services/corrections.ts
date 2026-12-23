@@ -10,7 +10,7 @@ import { nowStamp, today } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
 import { lineSummary, paperNoKey, returnedPerLine, round3, slipDeltas, transferIdOf } from "@/lib/slip-rules";
 import { paperNoOf, REMARKS_MAX } from "@/lib/validation";
-import type { CorrectionRequest, DrCounts, Slip } from "@/types/domain";
+import { ITEM_CLASSES, type CorrectionRequest, type DrCounts, type ItemClass, type Slip } from "@/types/domain";
 import { db, type Tx } from "../db";
 import { toCorrection } from "../mappers";
 import {
@@ -144,9 +144,21 @@ async function applyHeader(tx: Tx, original: Slip, c: Slip, h: SlipHeaderEdit, a
   }
 }
 
-/** T11: a line's other fields — Qty As Per Challan, Weight (IGP / OGP), Ledger Folio and Purpose (SIS). */
+/** T16: Permanent / Discarded / Temporary, or nothing. Input comes straight from the request body. */
+function checkClass(v: unknown): ItemClass | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!ITEM_CLASSES.includes(v as ItemClass)) throw new ApiError("err.required");
+  return v as ItemClass;
+}
+
+/** T11: a line's other fields — Class (T16), Qty As Per Challan, Weight (IGP / OGP), Ledger Folio and Purpose (SIS). */
 function applyLineFields(c: Slip, line: Slip["lines"][number], e: CorrectionLine) {
   const l = line as Record<string, unknown>;
+  if (e.itemClass !== undefined) {
+    const itemClass = checkClass(e.itemClass);
+    if (itemClass) l.itemClass = itemClass;
+    else delete l.itemClass;
+  }
   if (e.qtyChallan !== undefined && "qtyChallan" in line) {
     if (transferIdOf(c)) throw new ApiError("err.addNotOnTransfer");
     if (!(e.qtyChallan > 0)) throw new ApiError("err.qtyAboveZero");
@@ -251,8 +263,9 @@ export async function correctSlip(input: CorrectionInput, opts: SaveOpts = {}): 
       for (const add of input.add ?? []) {
         const item = await checkAddable(tx, corrected, add.itemId, add.qty, add.bags);
         const bags = item.isFeed ? add.bags : undefined;
-        if (corrected.type === "IGP") corrected.lines.push({ itemId: item.id, qtyChallan: add.qty, qtyReceived: add.qty, bags });
-        else corrected.lines.push({ itemId: item.id, qty: add.qty, bags });
+        const itemClass = checkClass(add.itemClass);
+        if (corrected.type === "IGP") corrected.lines.push({ itemId: item.id, qtyChallan: add.qty, qtyReceived: add.qty, bags, itemClass });
+        else corrected.lines.push({ itemId: item.id, qty: add.qty, bags, itemClass });
       }
     }
     if (input.header) await applyHeader(tx, original, corrected, input.header, opts.at);
@@ -351,7 +364,7 @@ export function requestCorrection(input: CorrectionRequestInput, opts: SaveOpts 
     const slip = await getSlip(tx, input.slipId);
     if (slip.status !== "saved") throw new ApiError("err.alreadyClosed");
     if (!input.reason.trim()) throw new ApiError("err.enterReason");
-    let data: { kind: "qty" | "add" | "remove" | "dr"; lineIndex?: number; requestedQty?: number; itemId?: string; bags?: number; drCounts?: DrCounts };
+    let data: { kind: "qty" | "add" | "remove" | "dr"; lineIndex?: number; requestedQty?: number; itemId?: string; bags?: number; itemClass?: ItemClass; drCounts?: DrCounts };
     if (slip.type === "DR") {
       if (!input.counts) throw new ApiError("err.required");
       const counts = parse(drCountsSchema, input.counts);
@@ -360,7 +373,7 @@ export function requestCorrection(input: CorrectionRequestInput, opts: SaveOpts 
     } else if (input.itemId) {
       const qty = input.requestedQty ?? NaN;
       const item = await checkAddable(tx, slip, input.itemId, qty, input.bags);
-      data = { kind: "add", itemId: item.id, requestedQty: qty, bags: item.isFeed ? input.bags : undefined };
+      data = { kind: "add", itemId: item.id, requestedQty: qty, bags: item.isFeed ? input.bags : undefined, itemClass: checkClass(input.itemClass) };
     } else if (input.remove) {
       if (input.lineIndex === undefined) throw new ApiError("err.notFound");
       await checkRemovable(tx, slip, [input.lineIndex]);

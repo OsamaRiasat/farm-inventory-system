@@ -57,12 +57,12 @@ test("stock card Excel: header block, opening row, bold total; feed gets a Bags 
   const { rows, ws } = await open(await download(page, /Excel/));
   expect(String(rows[0].values[0])).toContain("Feed All");
   const header = rows.find((r) => r.values[0] === "Date")!;
-  expect(header.values).toEqual(["Date", "No.", "Type", "In (KG)", "Out (KG)", "Bags", "In stock (KG)"]);
+  expect(header.values).toEqual(["Date", "No.", "Type", "Class", "In (KG)", "Out (KG)", "Bags", "In stock (KG)"]);
   expect(rows[rows.length - 1].values[1]).toBe("Total");
   expect(ws.getRow(rows[rows.length - 1].n).getCell(2).font?.bold).toBe(true);
   expect(rows.some((r) => r.values[1] === "Opening balance")).toBe(true);
   // Feed deliveries carry their bags.
-  for (const r of rows.filter((r) => r.values[2] === "IGP")) expect(typeof r.values[5], String(r.values[1])).toBe("number");
+  for (const r of rows.filter((r) => r.values[2] === "IGP")) expect(typeof r.values[6], String(r.values[1])).toBe("number");
 });
 
 test("admin report Excel: the button works; stock on hand is grouped by category", async ({ page }) => {

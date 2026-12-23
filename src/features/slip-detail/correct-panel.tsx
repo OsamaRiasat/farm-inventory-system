@@ -5,6 +5,7 @@ import { Plus, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Bi } from "@/components/layout/bi";
 import { ItemPicker } from "@/components/slip/item-picker";
+import { ClassSelect } from "@/components/slip/class-select";
 import { QtyInput } from "@/components/slip/qty-input";
 import { DR_COUNTS, drCountsSchema, eggsToStock, type DrCount } from "@/features/daily-report/schema";
 import { api, ApiError } from "@/lib/api";
@@ -14,7 +15,7 @@ import { t, type MsgId, type MsgValues } from "@/lib/i18n";
 import { enterToNext } from "@/lib/keyboard/focus";
 import { toFieldErrors } from "@/lib/validation";
 import type { CorrectionLine } from "@/lib/api/types";
-import type { CorrectionRequest, DR, DrCounts, Item, Slip } from "@/types/domain";
+import type { CorrectionRequest, DR, DrCounts, Item, ItemClass, Slip } from "@/types/domain";
 import { HeaderFields, headerEdit, headerStart } from "./header-fields";
 import { lineQty } from "./util";
 
@@ -39,15 +40,15 @@ export function CorrectPanel(props: Props) {
   return props.slip.type === "DR" ? <DrCorrectPanel {...props} slip={props.slip} /> : <LinesCorrectPanel {...props} />;
 }
 
-type Added = { key: number; item: Item | null; qty: string; bags: string };
+type Added = { key: number; item: Item | null; qty: string; bags: string; itemClass: ItemClass | "" };
 
 /** T11: a line's other paper columns, per slip type (a transfer's challan qty is what the OGP sent). */
-type Extra = "qtyChallan" | "weightKg" | "ledgerFolio" | "purpose";
-const EXTRA_LABEL: Record<Extra, MsgId> = { qtyChallan: "line.qtyChallan", weightKg: "line.weight", ledgerFolio: "line.ledgerFolio", purpose: "line.purpose" };
+type Extra = "itemClass" | "qtyChallan" | "weightKg" | "ledgerFolio" | "purpose";
+const EXTRA_LABEL: Record<Extra, MsgId> = { itemClass: "line.class", qtyChallan: "line.qtyChallan", weightKg: "line.weight", ledgerFolio: "line.ledgerFolio", purpose: "line.purpose" };
 function extrasOf(slip: Slip): Extra[] {
-  if (slip.type === "IGP") return slip.transferId ? ["weightKg"] : ["qtyChallan", "weightKg"];
-  if (slip.type === "OGP") return ["weightKg"];
-  if (slip.type === "SIS") return ["ledgerFolio", "purpose"];
+  if (slip.type === "IGP") return slip.transferId ? ["itemClass", "weightKg"] : ["qtyChallan", "itemClass", "weightKg"];
+  if (slip.type === "OGP") return ["itemClass", "weightKg"];
+  if (slip.type === "SIS") return ["itemClass", "ledgerFolio", "purpose"];
   return [];
 }
 function extraValue(line: Slip["lines"][number], key: Extra) {
@@ -67,7 +68,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
   // T09: missed items as new lines; a farm's "add" request starts with its item filled in.
   const [added, setAdded] = useState<Added[]>(() =>
     request?.kind === "add"
-      ? [{ key: 0, item: items.get(request.itemId ?? "") ?? null, qty: fmtQty(request.requestedQty ?? 0), bags: request.bags ? String(request.bags) : "" }]
+      ? [{ key: 0, item: items.get(request.itemId ?? "") ?? null, qty: fmtQty(request.requestedQty ?? 0), bags: request.bags ? String(request.bags) : "", itemClass: request.itemClass ?? "" }]
       : [],
   );
   // T10: lines taken off; a farm's "remove" request starts with its line marked.
@@ -104,6 +105,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
       const v = extras[i][k];
       if (v === extraValue(l, k)) continue;
       if (k === "ledgerFolio" || k === "purpose") fields[k] = v;
+      else if (k === "itemClass") fields.itemClass = (v || null) as ItemClass | null;
       else if (k === "weightKg") fields.weightKg = v.trim() === "" ? null : (parseQty(v) ?? null);
       else fields.qtyChallan = parseQty(v) ?? 0;
     }
@@ -118,7 +120,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
   };
 
   async function save() {
-    const add: { itemId: string; qty: number; bags?: number }[] = [];
+    const add: { itemId: string; qty: number; bags?: number; itemClass?: ItemClass }[] = [];
     for (const a of added) {
       if (!a.item && !a.qty.trim()) continue; // an empty new line is ignored
       if (!a.item) return setError({ id: "err.pickItem" });
@@ -126,7 +128,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
       if (qty === null || qty <= 0) return setError({ id: "err.qtyAboveZero" });
       const b = a.item.isFeed ? parseQty(a.bags) : undefined;
       if (a.item.isFeed && (b === null || b === undefined || b < 1)) return setError({ id: "err.bagsRequired" });
-      add.push({ itemId: a.item.id, qty, ...(a.item.isFeed ? { bags: b ?? 0 } : {}) });
+      add.push({ itemId: a.item.id, qty, ...(a.item.isFeed ? { bags: b ?? 0 } : {}), ...(a.itemClass ? { itemClass: a.itemClass } : {}) });
     }
     if (changes.length === 0 && add.length === 0 && removed.size === 0 && Object.keys(headerChanges).length === 0) return setError({ id: "detail.noChange" });
     if (!reason.trim()) return setError({ id: "err.enterReason" });
@@ -187,7 +189,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                 </th>
               )}
               {extraKeys.map((k) => (
-                <th key={k} className={k === "purpose" ? "" : "text-right"}>
+                <th key={k} className={k === "purpose" || k === "itemClass" ? "" : "text-right"}>
                   <Bi id={EXTRA_LABEL[k]} />
                 </th>
               ))}
@@ -248,7 +250,18 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                   )}
                   {extraKeys.map((k) => (
                     <td key={k} className={k === "purpose" ? "min-w-40" : "w-28"}>
-                      {!gone && (
+                      {!gone && k === "itemClass" && (
+                        <ClassSelect
+                          className={clsx("input min-h-10 w-32 px-2", extras[i][k] !== extraValue(l, k) && "border-primary")}
+                          value={extras[i][k]}
+                          aria-label={`${i + 1}. ${t("line.class").en}`}
+                          onChange={(v) => {
+                            setExtras((xs) => xs.map((x, n) => (n === i ? { ...x, [k]: v } : x)));
+                            setError(null);
+                          }}
+                        />
+                      )}
+                      {!gone && k !== "itemClass" && (
                         <input
                           type="text"
                           inputMode={k === "qtyChallan" || k === "weightKg" ? "decimal" : undefined}
@@ -330,7 +343,16 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
                     </td>
                   )}
                   {extraKeys.map((k) => (
-                    <td key={k} />
+                    <td key={k}>
+                      {k === "itemClass" && (
+                        <ClassSelect
+                          className="input min-h-10 w-32 px-2"
+                          value={a.itemClass}
+                          aria-label={`${n}. ${t("line.class").en}`}
+                          onChange={(itemClass) => update(a.key, { itemClass })}
+                        />
+                      )}
+                    </td>
                   ))}
                   <td>
                     <button
@@ -355,7 +377,7 @@ function LinesCorrectPanel({ slip, items, request, onClose, onSaved }: Props) {
             className="btn"
             onClick={() => {
               focusAdded.current = true;
-              setAdded((rows) => [...rows, { key: nextKey.current++, item: null, qty: "", bags: "" }]);
+              setAdded((rows) => [...rows, { key: nextKey.current++, item: null, qty: "", bags: "", itemClass: "" }]);
             }}
           >
             <Plus size={18} aria-hidden />

@@ -8,13 +8,14 @@ import { isBlank, num, opt } from "../form-data";
 
 // Quantity wide enough for "15,413 KG"; Purpose of Use wide enough for a full reason.
 const cols: LineCol[] = [
-  { key: "item", label: "line.nameOfItem", kind: "item", width: "minmax(9rem, 2fr)", required: true },
+  { key: "item", label: "line.nameOfItem", kind: "item", width: "minmax(7.5rem, 2fr)", required: true },
   // − Issue (default) / + Add: this line takes stock out, or puts it in.
-  { key: "dir", label: "line.dir", kind: "dir", width: "8.5rem" },
-  { key: "qty", label: "line.quantity", kind: "qty", width: "9rem", required: true },
-  { key: "bags", label: "line.bags", kind: "bags", width: "minmax(5rem, 0.6fr)" },
-  { key: "folio", label: "line.ledgerFolio", kind: "folio", width: "6rem" },
-  { key: "purpose", label: "line.purpose", kind: "text", width: "minmax(9rem, 2fr)" },
+  { key: "dir", label: "line.dir", kind: "dir", width: "8rem" },
+  { key: "qty", label: "line.quantity", kind: "qty", width: "minmax(10rem, 1.2fr)", required: true },
+  { key: "bags", label: "line.bags", kind: "bags", width: "minmax(4.5rem, 0.5fr)" },
+  { key: "class", label: "line.class", kind: "class", width: "7.5rem" },
+  { key: "folio", label: "line.ledgerFolio", kind: "folio", width: "minmax(6rem, 0.7fr)" },
+  { key: "purpose", label: "line.purpose", kind: "text", width: "minmax(6rem, 2fr)" },
 ];
 
 /**
@@ -31,7 +32,7 @@ export function SisForm() {
 }
 
 function buildSis({ lines }: SlipFormData, base: BaseInput): BuiltInput {
-  const filled = lines.filter(([, r]) => !isBlank(r, ["item", "qty", "bags", "folio", "purpose"]));
+  const filled = lines.filter(([, r]) => !isBlank(r, ["item", "qty", "bags", "class", "folio", "purpose"]));
   return {
     input: {
       ...base,
@@ -39,6 +40,7 @@ function buildSis({ lines }: SlipFormData, base: BaseInput): BuiltInput {
         itemId: r.item ?? "",
         qty: num(r.qty),
         bags: num(r.bags),
+        itemClass: opt(r.class),
         ledgerFolio: opt(r.folio),
         purpose: opt(r.purpose),
         ...(r.dir === "in" ? { addToStock: true as const } : {}),

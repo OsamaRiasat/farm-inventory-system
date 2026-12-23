@@ -19,7 +19,7 @@ test("farm asks for a missed item on a saved SIS; the Admin approves it pre-fill
   await farm.getByRole("button", { name: /Request correction/ }).click();
   const dialog = farm.locator("dialog[open]");
   await dialog.getByRole("radio", { name: /Add item/ }).click();
-  // Keyboard: item search → Enter picks → Qty → Enter → Reason.
+  // Keyboard: item search → Enter picks → Qty → Class → Reason.
   const search = dialog.locator('[data-kind="item"]');
   await search.click();
   await search.pressSequentially("glove");
@@ -28,6 +28,9 @@ test("farm asks for a missed item on a saved SIS; the Admin approves it pre-fill
   await expect(search).toHaveValue(/Glove/);
   await dialog.locator(".input-wrap input").fill("2");
   await dialog.locator(".input-wrap input").press("Enter");
+  await expect(dialog.locator("select[data-class-select]")).toBeFocused();
+  await farm.keyboard.type("T");
+  await farm.keyboard.press("Enter");
   await expect(dialog.locator("textarea")).toBeFocused();
   await farm.keyboard.type(reason);
   await dialog.getByRole("button", { name: /Send request/ }).click();
@@ -39,11 +42,13 @@ test("farm asks for a missed item on a saved SIS; the Admin approves it pre-fill
   const row = admin.getByRole("row", { name: new RegExp(reason) });
   await expect(row).toContainText("Add item");
   await expect(row).toContainText("Glove");
+  await expect(row).toContainText("Temporary");
   await row.getByRole("link", { name: /Approve/ }).click();
   const panel = admin.locator("form").filter({ has: admin.getByRole("button", { name: /Save changes/ }) });
   await expect(panel.getByLabel(/Reason/)).toHaveValue(reason);
   await expect(panel.locator('[data-kind="item"]')).toHaveValue(/Glove/);
   await expect(panel.getByLabel(/^2\. Glove/)).toHaveValue("2");
+  await expect(panel.getByLabel("2. Class")).toHaveValue("temporary");
   await admin.getByRole("button", { name: /Save changes/ }).click();
   await expect(admin.getByText(/Changes saved to .*-SIS-\d{4}/)).toBeVisible();
   expect(await stock(farmId, "gloves")).toBe(3);

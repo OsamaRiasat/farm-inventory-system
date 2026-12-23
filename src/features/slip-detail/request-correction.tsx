@@ -6,6 +6,7 @@ import { useId, useRef, useState } from "react";
 import { Bi } from "@/components/layout/bi";
 import { useCurrentFarm } from "@/components/layout/farm-gate";
 import { ItemPicker } from "@/components/slip/item-picker";
+import { ClassSelect } from "@/components/slip/class-select";
 import { QtyInput } from "@/components/slip/qty-input";
 import { DR_COUNTS, drCountsSchema, type DrCount } from "@/features/daily-report/schema";
 import { api, ApiError } from "@/lib/api";
@@ -15,7 +16,7 @@ import { fmtQty, parseQty } from "@/lib/format";
 import { t, type MsgId, type MsgValues } from "@/lib/i18n";
 import { enterToNext } from "@/lib/keyboard/focus";
 import { toFieldErrors } from "@/lib/validation";
-import type { DrCounts, Item, Slip } from "@/types/domain";
+import type { DrCounts, Item, ItemClass, Slip } from "@/types/domain";
 import { lineQty } from "./util";
 
 type Mode = "qty" | "add" | "remove";
@@ -40,6 +41,7 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
   const [qty, setQty] = useState("");
   const [newItem, setNewItem] = useState<Item | null>(null);
   const [bags, setBags] = useState("");
+  const [itemClass, setItemClass] = useState<ItemClass | "">("");
   const [counts, setCounts] = useState<Record<DrCount, string>>(() => startCounts(slip));
   const [reason, setReason] = useState("");
   const [error, setError] = useState<{ id: MsgId; values?: MsgValues } | null>(null);
@@ -53,6 +55,7 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
     setQty("");
     setNewItem(null);
     setBags("");
+    setItemClass("");
     setReason("");
     setCounts(startCounts(slip));
     setError(null);
@@ -81,7 +84,7 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
       if (requestedQty === null || requestedQty <= 0) return setError({ id: "err.qtyAboveZero" });
       const b = newItem.isFeed ? parseQty(bags) : undefined;
       if (newItem.isFeed && (b === null || b === undefined || b < 1)) return setError({ id: "err.bagsRequired" });
-      input = { slipId: slip.id, itemId: newItem.id, requestedQty, ...(newItem.isFeed ? { bags: b ?? 0 } : {}), reason, requestedBy: userName };
+      input = { slipId: slip.id, itemId: newItem.id, requestedQty, ...(newItem.isFeed ? { bags: b ?? 0 } : {}), ...(itemClass ? { itemClass } : {}), reason, requestedBy: userName };
     } else if (mode === "remove") {
       input = { slipId: slip.id, lineIndex: line, remove: true, reason, requestedBy: userName };
     } else {
@@ -227,6 +230,12 @@ export function RequestCorrectionDialog({ slip, items, onSent }: { slip: Slip; i
                       setError(null);
                     }}
                   />
+                </label>
+              )}
+              {mode === "add" && (
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  <Bi id="line.class" />
+                  <ClassSelect value={itemClass} onChange={setItemClass} />
                 </label>
               )}
             </>

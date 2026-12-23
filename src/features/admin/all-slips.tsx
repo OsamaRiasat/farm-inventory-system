@@ -6,12 +6,13 @@ import { useAdminFarm } from "@/components/layout/admin-farm-filter";
 import { Bi } from "@/components/layout/bi";
 import { StatusChip } from "@/components/layout/status-chip";
 import { TypeChip } from "@/components/layout/type-chip";
+import { ClassNames, classNamesEn } from "@/components/slip/class-select";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { FilterBar, type Filters } from "@/components/ui/filter-bar";
 import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
 import { useFarms, useSlips } from "@/lib/api/queries";
 import { fmtDate } from "@/lib/dates";
-import { slipLineCount, slipNo, slipParty } from "@/lib/slips";
+import { slipClasses, slipLineCount, slipNo, slipParty } from "@/lib/slips";
 import type { Slip } from "@/types/domain";
 import { NewSlipMenu } from "./new-slip";
 
@@ -50,6 +51,7 @@ export function AllSlips() {
     },
     { key: "party", header: <Bi id="rep.fromTo" />, cell: (s) => <span dir="auto">{slipParty(s, farms) || "—"}</span>, sortValue: (s) => slipParty(s, farms) },
     { key: "lines", header: <Bi id="rep.lines" />, cell: (s) => slipLineCount(s), sortValue: slipLineCount, align: "right" },
+    { key: "class", header: <Bi id="line.class" />, cell: (s) => <ClassNames classes={slipClasses(s)} />, sortValue: (s) => classNamesEn(slipClasses(s)) },
     { key: "by", header: <Bi id="slip.preparedBy" />, cell: (s) => <span className="whitespace-nowrap">{s.preparedBy}</span>, sortValue: (s) => s.preparedBy },
     { key: "status", header: <Bi id="col.status" />, cell: (s) => <StatusChip status={s.status} />, sortValue: (s) => s.status },
   ];
@@ -62,7 +64,7 @@ export function AllSlips() {
         </h1>
         <NewSlipMenu />
       </div>
-      <FilterBar value={filters} onChange={setFilters} fields={["no", "type", "dates", "item", "status"]} />
+      <FilterBar value={filters} onChange={setFilters} fields={["no", "type", "dates", "item", "class", "status"]} />
       {slips.isError ? (
         <LoadError onRetry={() => slips.refetch()} />
       ) : !slips.data ? (

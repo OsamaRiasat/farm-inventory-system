@@ -1,6 +1,20 @@
 @import "tailwindcss";
 
 /* Design tokens — docs/kb/04-design-system.md. Light mode only. */
+/* Slip lines (C3) are a table once their columns fit, a card per line below that. The admin area has the sidebar, so it needs a wider window. */
+@custom-variant table {
+  @media (width >= 64rem) {
+    &:where([data-lines="farm"] *) {
+      @slot;
+    }
+  }
+  @media (width >= 80rem) {
+    &:where([data-lines="admin"] *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-primary: #1f6b4a;
   --color-primary-soft: #e6f0eb;

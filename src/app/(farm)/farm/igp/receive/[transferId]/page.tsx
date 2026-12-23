@@ -6,7 +6,7 @@ import { ReceiveTransfer } from "@/features/igp/receive-transfer";
 // F3 — Receive transfer.
 export default function ReceiveTransferPage({ params }: PageProps<"/farm/igp/receive/[transferId]">) {
   return (
-    <SlipScreen>
+    <SlipScreen wide>
       <Suspense fallback={<SkeletonRows rows={4} />}>
         <WithTransferId params={params} />
       </Suspense>

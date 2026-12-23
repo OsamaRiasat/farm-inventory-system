@@ -1,4 +1,4 @@
-import type { Movement } from "@/types/domain";
+import type { ItemClass, Movement } from "@/types/domain";
 
 // Balances are always derived from movements — never stored or typed in.
 
@@ -33,6 +33,26 @@ export function stockCard(movements: Movement[], farmId: string, itemId: string)
       balance = round(balance + m.qtyIn - m.qtyOut);
       return { ...m, balance };
     });
+}
+
+/**
+ * Class of each movement on one item's stock card (T16). A saved slip has one movement per line, in line order; when the
+ * counts differ (a cancelled slip's reversal) the class shows only if all the item's lines share it.
+ * `classesOf`: the classes of the record's lines for this item that moved stock, in line order.
+ */
+export function movementClasses(rows: Movement[], classesOf: (recordId: string) => (ItemClass | undefined)[]) {
+  const byRecord = new Map<string, Movement[]>();
+  for (const m of rows) byRecord.set(m.slipId, [...(byRecord.get(m.slipId) ?? []), m]);
+  const result = new Map<string, ItemClass>();
+  for (const [recordId, moves] of byRecord) {
+    const classes = classesOf(recordId);
+    const same = new Set(classes).size === 1;
+    moves.forEach((m, i) => {
+      const c = same ? classes[0] : moves.length === classes.length ? classes[i] : undefined;
+      if (c) result.set(m.id, c);
+    });
+  }
+  return result;
 }
 
 /** Avoids 0.1 + 0.2 drift on KG / LTR quantities. */

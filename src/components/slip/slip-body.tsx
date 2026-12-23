@@ -6,8 +6,9 @@ import { Bi } from "@/components/layout/bi";
 import { eggsToStock } from "@/features/daily-report/schema";
 import { fmtDate } from "@/lib/dates";
 import { fmtQty } from "@/lib/format";
+import { ClassNames } from "./class-select";
 import { t, type MsgId } from "@/lib/i18n";
-import type { DR, Farm, IGP, Item, OGP, SIS, Slip } from "@/types/domain";
+import type { DR, Farm, IGP, Item, ItemClass, OGP, SIS, Slip } from "@/types/domain";
 
 type Ctx = { items: Map<string, Item>; farms: Farm[] };
 
@@ -77,6 +78,8 @@ function ItemName({ item }: { item?: Item }) {
 
 /** A Bags column only when a line has bags (feed, client #26): other slips keep the paper's columns. */
 const anyBags = (lines: { bags?: number }[]) => lines.some((l) => l.bags);
+/** A Class column only when a line has one (T16). */
+const anyClass = (lines: { itemClass?: ItemClass }[]) => lines.some((l) => l.itemClass);
 const bagsText = (bags?: number) => (bags ? fmtQty(bags) : "");
 
 const unitOf = (item?: Item) => (item ? t(`unit.${item.unit}`).en : "");
@@ -85,6 +88,7 @@ const farmName = (farms: Farm[], id?: string) => farms.find((f) => f.id === id)?
 function IgpBody({ slip, items, farms }: { slip: IGP } & Ctx) {
   const from = slip.source.kind === "farm" ? farmName(farms, slip.source.farmId) : slip.source.ms;
   const bags = anyBags(slip.lines);
+  const classes = anyClass(slip.lines);
   return (
     <>
       <Facts
@@ -116,6 +120,7 @@ function IgpBody({ slip, items, farms }: { slip: IGP } & Ctx) {
             <H id="line.qtyChallan" right />
             <H id="line.qtyReceived" right />
             {bags && <H id="line.bags" right />}
+            {classes && <H id="line.class" />}
             <H id="line.weight" right />
           </tr>
         </thead>
@@ -140,6 +145,7 @@ function IgpBody({ slip, items, farms }: { slip: IGP } & Ctx) {
                   )}
                 </td>
                 {bags && <td className="num text-right">{bagsText(l.bags)}</td>}
+                {classes && <td>{l.itemClass && <ClassNames classes={[l.itemClass]} />}</td>}
                 <td className="num text-right">{l.weightKg ? `${fmtQty(l.weightKg)} kg` : ""}</td>
               </tr>
             );
@@ -156,6 +162,7 @@ function OgpBody({ slip, items, farms }: { slip: OGP } & Ctx) {
   const reason: MsgId | null =
     slip.to.kind === "outside" ? (({ repair: "ogp.repair", return: "ogp.return", other: "ogp.otherReason" }) as const)[slip.to.reason ?? "other"] : null;
   const bags = anyBags(slip.lines);
+  const classes = anyClass(slip.lines);
   return (
     <>
       <p className="mb-2">
@@ -182,6 +189,7 @@ function OgpBody({ slip, items, farms }: { slip: OGP } & Ctx) {
             <H id="line.unit" />
             <H id="line.qty" right />
             {bags && <H id="line.bags" right />}
+            {classes && <H id="line.class" />}
             <H id="line.weight" right />
           </tr>
         </thead>
@@ -197,6 +205,7 @@ function OgpBody({ slip, items, farms }: { slip: OGP } & Ctx) {
                 <td>{unitOf(item)}</td>
                 <td className="num text-right">{fmtQty(l.qty)}</td>
                 {bags && <td className="num text-right">{bagsText(l.bags)}</td>}
+                {classes && <td>{l.itemClass && <ClassNames classes={[l.itemClass]} />}</td>}
                 <td className="num text-right">{l.weightKg ? `${fmtQty(l.weightKg)} kg` : ""}</td>
               </tr>
             );
@@ -212,6 +221,7 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
   // Once something came back: Quantity (as issued) · Returned · Used.
   const hasReturns = !!returned?.some((n) => n > 0);
   const bags = anyBags(slip.lines);
+  const classes = anyClass(slip.lines);
   const farm = farms.find((f) => f.id === slip.farmId);
   const shedName = (id?: string) => farm?.sheds.find((s) => s.id === id)?.name ?? "";
   const mortMale = slip.shedRows.reduce((n, r) => n + r.mortMale, 0);
@@ -226,6 +236,7 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
             <H id="line.nameOfItem" />
             <H id="line.quantity" right />
             {bags && <H id="line.bags" right />}
+            {classes && <H id="line.class" />}
             {hasReturns && <H id="ret.returned" right />}
             {hasReturns && <H id="ret.used" right />}
             <H id="line.ledgerFolio" />
@@ -241,6 +252,7 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
               </td>
               <td className="num text-right">{fmtQty(r.feedKg)} KG</td>
               {bags && <td />}
+              {classes && <td />}
               {hasReturns && <td />}
               {hasReturns && <td />}
               <td className="num">{items.get(r.feedItemId)?.number}</td>
@@ -268,6 +280,7 @@ function SisBody({ slip, items, farms, returned }: { slip: SIS; returned?: numbe
                   )}
                 </td>
                 {bags && <td className="num text-right">{bagsText(l.bags)}</td>}
+                {classes && <td>{l.itemClass && <ClassNames classes={[l.itemClass]} />}</td>}
                 {hasReturns && <td className="num text-right">{returned![i] ? `${fmtQty(returned![i])} ${unitOf(item)}` : ""}</td>}
                 {hasReturns && (
                   <td className="num text-right font-semibold" data-used={i}>

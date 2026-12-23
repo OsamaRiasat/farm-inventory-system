@@ -144,6 +144,11 @@ Update this file at the end of each work session: what's done, what's next, deci
   - Fix (T13 follow-up): an edit that adds a line crashed the slip page when the Return unused dialog was mounted (its boxes were per old line); the Edit panel also restarts when the slip changes under it. Regression test in `correct-add.spec.ts`.
   - 152/152 pass, twice.
 
+- 2026-12-23 — **T16 Class on IGP / OGP / SIS lines + wider number boxes** (developer).
+  - Optional Permanent / Discarded / Temporary per line: slip forms, receive, slip view / print, Edit slip, farm's Add item request, All slips, My slips, stock card, 5 reports, Excel. Recorded only; Stock on hand isn't split by class. Plan `docs/plans/T16-item-class.md`.
+  - Item table wider on desktop, cards below 1024 px (admin 1280 px); 1,000,000 fits everywhere.
+  - Migration `20261223000000_item_class` — **run `prisma migrate deploy` on Neon before pushing**.
+
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`
 - [ ] Item requests: show the farm its rejected requests + the Admin's note (now only the audit log has it)

@@ -72,6 +72,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T13 | High | deployed | s-t13-edit | 2026-12-15 17:15 | 307e42f | — | Admin edits a slip in place (no -C1 versions), as many times as needed | docs/plans/T13-edit-in-place.md | — |
 | T14 | High | deployed | s-t14-pw | 2026-12-15 17:33 | 549a681 | pass 12-15 17:33 | Simple number passwords on production (+ wrong-password lockout) | docs/plans/T14-simple-passwords.md | — |
 | T15 | High | deployed | s-t15-swap | 2026-12-15 17:33 | 549a681 | pass 12-15 17:33 | Swap AW-04 and AW-05 data on production | docs/plans/T15-swap-aw04-aw05-data.md | — |
+| T16 | High | worked | s-t16-class | 2026-12-23 14:34 | — | — | Class (Permanent / Discarded / Temporary) on IGP / OGP / SIS lines + wider number boxes | docs/plans/T16-item-class.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -187,3 +188,8 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-15 17:33 · T14 · committed → deployed · by s-t14-pw · 12 logins set to random 6-digit numbers on Neon (list handed to developer, file deleted); live sign-in checked: admin, aw04 (→ AW-04 KALIYAN), aw05 (→ AW-05 MUDKAY); old password rejected
 - 2026-12-15 17:33 · T15 · verify pass · by s-t15-swap · live: aw04 signs in to farm row aw05 (AW-04 KALIYAN), aw05 to aw04 (AW-05 MUDKAY); DB checks clean
 - 2026-12-15 17:33 · T14 · verify pass · by s-t14-pw · live sign-in with new numbers ok for admin/aw04/aw05
+- 2026-12-23 14:24 · T16 · added as pending (High) · Class (Permanent / Discarded / Temporary) on IGP / OGP / SIS lines + wider number boxes
+- 2026-12-23 14:24 · T16 · pending → working · by s-t16-class
+- 2026-12-23 14:34 · T16 · working → worked · by s-t16-class · class per line + wider boxes; full suite green (164) in two halves; NOT committed; Neon migration 20261223000000_item_class needed before push
+- 2026-12-23 14:34 · T16 · note · by s-t16-class · correction: 1 journey test (Admin edits class) still failing, being looked at
+- 2026-12-23 14:35 · T16 · note · by s-t16-class · fixed: that test now uses its own slip. Every test has passed on the final app build (full run in two halves, then reruns of excel / journeys / data after test-only fixes). Not committed; Neon migration first

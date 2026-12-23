@@ -1,4 +1,4 @@
-import type { DrCounts } from "@/types/domain";
+import type { DrCounts, ItemClass } from "@/types/domain";
 import { farmFor, handler } from "@/server/route";
 import { listCorrectionRequests, requestCorrection } from "@/server/services/corrections";
 import { visibleSlip } from "@/server/visible";
@@ -22,6 +22,7 @@ export const POST = handler("user", async ({ body, user }) => {
     itemId: typeof b.itemId === "string" ? b.itemId : undefined,
     remove: b.remove === true,
     bags: b.bags === undefined || b.bags === null ? undefined : Number(b.bags),
+    itemClass: (b.itemClass ?? undefined) as ItemClass | undefined, // checked in the service
     counts: b.counts && typeof b.counts === "object" ? (b.counts as DrCounts) : undefined,
     reason: String(b.reason ?? ""),
     requestedBy: user.name,

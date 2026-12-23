@@ -3,9 +3,10 @@
 
 import { daysBetween, today } from "@/lib/dates";
 import { eggsToStock } from "@/features/daily-report/schema";
-import { allBalances, farmBalances, stockCard } from "@/lib/stock";
+import { slipClasses } from "@/lib/slips";
+import { allBalances, farmBalances, movementClasses, stockCard } from "@/lib/stock";
 import type { ReportFilters, ReportResult, ReportRow, ReportType } from "@/lib/api/types";
-import type { AuditEntry, DR, Farm, Item, Movement, OGP, SISReturn, Slip, Transfer } from "@/types/domain";
+import type { AuditEntry, DR, Farm, Item, ItemClass, Movement, OGP, SISReturn, Slip, Transfer } from "@/types/domain";
 import { db } from "../db";
 import { farmInclude, returnInclude, slipInclude, toAudit, toFarm, toItem, toMovement, toReturn, toSlip, toTransfer } from "../mappers";
 
@@ -53,6 +54,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
     if (f.category) return s.items.find((i) => i.id === itemId)?.category === f.category;
     return true;
   };
+  const classOk = (c?: ItemClass) => !f.itemClass || c === f.itemClass;
   const slipById = new Map(s.slips.map((x) => [x.id, x]));
   // "Return unused" movements belong to their SIS: they open it and count against its use.
   for (const r of s.returns) slipById.set(r.id, slipById.get(r.sisId)!);
@@ -102,40 +104,62 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
       const columns: ReportResult["columns"] = [
         { key: "date", label: "slip.date", kind: "date" },
         { key: "ref", label: "col.no", kind: "slip" },
+        { key: "class", label: "line.class", kind: "class" },
         { key: "in", label: "card.in", kind: "qty" },
         { key: "out", label: "card.out", kind: "qty" },
         { key: "balance", label: "card.balance", kind: "qty" },
       ];
       if (!f.farmId || !f.itemId) return { columns, rows: [], note: "rep.pickFarmItem" };
+      const card = stockCard(s.movements, f.farmId, f.itemId);
+      const returnById = new Map(s.returns.map((x) => [x.id, x]));
+      const classes = movementClasses(card, (id) => {
+        const slip = slipById.get(id);
+        const ret = returnById.get(id);
+        if (ret) return ret.lines.filter((l) => l.itemId === f.itemId).map((l) => slip?.lines[l.lineIndex]?.itemClass);
+        return (slip?.lines ?? []).filter((l) => l.itemId === f.itemId && ("qtyReceived" in l ? l.qtyReceived : l.qty)).map((l) => l.itemClass);
+      });
       return {
         columns,
-        rows: stockCard(s.movements, f.farmId, f.itemId)
-          .filter((m) => inRange(m.date))
-          .map((m) => ({ date: m.date, ref: slipById.get(m.slipId)?.id ?? (m.slipId === "opening" ? null : m.slipId), in: m.qtyIn || null, out: m.qtyOut || null, balance: m.balance })),
+        rows: card
+          .filter((m) => inRange(m.date) && classOk(classes.get(m.id)))
+          .map((m) => ({ date: m.date, class: classes.get(m.id) ?? null, ref: slipById.get(m.slipId)?.id ?? (m.slipId === "opening" ? null : m.slipId), in: m.qtyIn || null, out: m.qtyOut || null, balance: m.balance })),
       };
     }
 
     case "consumption": {
-      const used = new Map<string, number>();
-      for (const m of s.movements) {
-        const slip = slipById.get(m.slipId);
-        if (slip?.type !== "SIS" || !inRange(m.date) || !farmOk(m.farmId) || !itemOk(m.itemId)) continue;
-        const key = `${m.farmId}|${m.itemId}`;
-        used.set(key, (used.get(key) ?? 0) + m.qtyOut - m.qtyIn);
+      // From the SIS lines, not the movements, because only a line knows its class (T16): issued − added − returned unused.
+      // Cancelled slips (and their returns) are not "saved", so they don't count; an edited slip has its new lines.
+      const used = new Map<string, { farm: string; item: string; class: ItemClass | null; n: number }>();
+      const count = (farm: string, date: string, itemId: string, c: ItemClass | undefined, n: number) => {
+        if (!inRange(date) || !farmOk(farm) || !itemOk(itemId) || !classOk(c)) return;
+        const key = `${farm}|${itemId}|${c ?? ""}`;
+        const row = used.get(key) ?? { farm, item: itemId, class: c ?? null, n: 0 };
+        row.n += n;
+        used.set(key, row);
+      };
+      for (const slip of effective) {
+        if (slip.type !== "SIS") continue;
+        for (const x of slip.shedRows) count(slip.farmId, slip.date, x.feedItemId, undefined, x.feedKg);
+        for (const l of slip.lines) count(slip.farmId, slip.date, l.itemId, l.itemClass, l.addToStock ? -l.qty : l.qty);
+      }
+      for (const ret of s.returns) {
+        if (ret.status !== "saved") continue;
+        // A return may point at an older version of its SIS; the latest one has the right class.
+        let sis = slipById.get(ret.sisId);
+        while (sis?.correctedBy) sis = slipById.get(sis.correctedBy);
+        for (const l of ret.lines) count(ret.farmId, ret.date, l.itemId, sis?.lines[l.lineIndex]?.itemClass, -l.qty);
       }
       return {
         columns: [
           { key: "farm", label: "col.farm", kind: "farm" },
           { key: "item", label: "line.item", kind: "item" },
+          { key: "class", label: "line.class", kind: "class" },
           { key: "used", label: "rep.used", kind: "qty" },
           { key: "unit", label: "line.unit", kind: "unit" },
         ],
-        rows: [...used]
-          .filter(([, n]) => n !== 0)
-          .map(([key, n]) => {
-            const [farm, item] = key.split("|");
-            return { farm, item, used: Math.round(n * 1000) / 1000, unit: s.items.find((i) => i.id === item)?.unit ?? "" };
-          })
+        rows: [...used.values()]
+          .map((x) => ({ farm: x.farm, item: x.item, class: x.class, used: Math.round(x.n * 1000) / 1000, unit: s.items.find((i) => i.id === x.item)?.unit ?? "" }))
+          .filter((x) => x.used !== 0)
           .sort((a, b) => a.farm.localeCompare(b.farm) || b.used - a.used),
       };
     }
@@ -183,13 +207,14 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
           { key: "farm", label: "col.farm", kind: "farm" },
           { key: "party", label: "rep.fromTo", kind: "text" },
           { key: "lines", label: "rep.lines", kind: "qty" },
+          { key: "class", label: "line.class", kind: "class" },
           { key: "status", label: "col.status", kind: "status" },
         ],
         rows: s.slips
           .filter((x) => (x.type === "IGP" || x.type === "OGP") && !x.correctionOf && (!f.type || x.type === f.type) && inRange(x.date) && farmOk(x.farmId))
-          .filter((x) => !f.itemId || x.lines.some((l) => l.itemId === f.itemId))
+          .filter((x) => (!f.itemId && !f.itemClass) || x.lines.some((l) => (!f.itemId || l.itemId === f.itemId) && classOk(l.itemClass)))
           .sort(byTime)
-          .map((x) => ({ date: x.date, time: x.time, no: x.id, type: x.type, farm: x.farmId, party: partyOf(s, x), lines: x.lines.length, status: x.status })),
+          .map((x) => ({ date: x.date, time: x.time, no: x.id, type: x.type, farm: x.farmId, party: partyOf(s, x), lines: x.lines.length, class: slipClasses(x).join(",") || null, status: x.status })),
       };
 
     case "transfers":
@@ -199,6 +224,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
           { key: "ogp", label: "transfer.ogpNo", kind: "slip" },
           { key: "from", label: "transfer.fromFarm", kind: "farm" },
           { key: "to", label: "rep.toFarm", kind: "farm" },
+          { key: "class", label: "line.class", kind: "class" },
           { key: "sent", label: "rep.sent", kind: "qty" },
           { key: "received", label: "rep.received", kind: "qty" },
           { key: "short", label: "rep.short", kind: "qty" },
@@ -206,16 +232,20 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
         ],
         rows: s.transfers
           .filter((t) => (farmOk(t.fromFarmId) || farmOk(t.toFarmId)) && inRange(t.sentAt.slice(0, 10)))
+          .filter((t) => !f.itemClass || (slipById.get(t.ogpId) as OGP).lines.some((l) => classOk(l.itemClass)))
           .map((t) => {
             const ogp = slipById.get(t.ogpId) as OGP;
             const igp = t.igpId ? slipById.get(t.igpId) : undefined;
-            const sent = ogp.lines.reduce((n, l) => n + l.qty, 0);
-            const received = igp?.type === "IGP" ? igp.lines.reduce((n, l) => n + l.qtyReceived, 0) : null;
+            // With a class picked, only that class's lines count (the IGP has the OGP's lines, in the same order).
+            const counts = (_: unknown, i: number) => classOk(ogp.lines[i]?.itemClass);
+            const sent = ogp.lines.filter(counts).reduce((n, l) => n + l.qty, 0);
+            const received = igp?.type === "IGP" ? igp.lines.filter(counts).reduce((n, l) => n + l.qtyReceived, 0) : null;
             return {
               date: t.sentAt.slice(0, 10),
               ogp: ogp.id,
               from: t.fromFarmId,
               to: t.toFarmId,
+              class: slipClasses(ogp).join(",") || null,
               sent,
               received,
               short: received === null ? null : sent - received || null,
@@ -232,6 +262,7 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
           { key: "farm", label: "col.farm", kind: "farm" },
           { key: "ms", label: "rep.ms", kind: "text" },
           { key: "item", label: "line.item", kind: "item" },
+          { key: "class", label: "line.class", kind: "class" },
           { key: "qty", label: "line.qty", kind: "qty" },
           { key: "days", label: "rep.daysOut", kind: "qty" },
         ],
@@ -240,8 +271,8 @@ export function buildReport(s: Snapshot, type: ReportType, f: ReportFilters): Re
           .sort(byTime)
           .flatMap((x) =>
             x.lines
-              .filter((l) => itemOk(l.itemId))
-              .map((l) => ({ date: x.date, no: x.id, farm: x.farmId, ms: x.to.kind === "outside" ? (x.to.ms ?? "") : "", item: l.itemId, qty: l.qty, days: daysBetween(x.date, today()) })),
+              .filter((l) => itemOk(l.itemId) && classOk(l.itemClass))
+              .map((l) => ({ date: x.date, no: x.id, farm: x.farmId, ms: x.to.kind === "outside" ? (x.to.ms ?? "") : "", item: l.itemId, class: l.itemClass ?? null, qty: l.qty, days: daysBetween(x.date, today()) })),
           ),
       };
 

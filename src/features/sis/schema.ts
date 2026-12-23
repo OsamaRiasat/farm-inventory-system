@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bags, checkBags, checkItem, checkSlipBase, checkStock, optionalText, positiveQty, slipBase, type RuleContext } from "@/lib/validation";
+import { bags, checkBags, checkItem, checkSlipBase, checkStock, itemClass, optionalText, positiveQty, slipBase, type RuleContext } from "@/lib/validation";
 
 const count = z.number({ error: "err.required" }).int("err.wholeNumber").min(0, "err.required");
 
@@ -26,6 +26,7 @@ export function sisSchema(rules: RuleContext) {
           itemId: z.string(),
           qty: positiveQty,
           bags,
+          itemClass,
           ledgerFolio: optionalText,
           purpose: optionalText,
           shedId: z.string().optional(),

@@ -7,7 +7,9 @@ import { returnedPerLine } from "@/lib/slip-rules";
 import { db } from "@/server/db";
 import { cancelSlip, correctSlip, listCorrectionRequests, rejectCorrection, requestCorrection } from "@/server/services/corrections";
 import { cancelReturn, listReturns, returnUnused } from "@/server/services/returns";
-import { getSlipById, receiveTransfer, saveDR, saveIGP, saveOGP, saveSIS } from "@/server/services/slips";
+import { getReport } from "@/server/services/reports";
+import { getStockCard } from "@/server/services/stock";
+import { getSlipById, listSlips, receiveTransfer, saveDR, saveIGP, saveOGP, saveSIS } from "@/server/services/slips";
 import { approveItemRequest, listItemRequests, rejectItemRequest, requestItem, saveItem } from "@/server/services/setup";
 import { stock, testFarm, unique } from "./db";
 
@@ -962,4 +964,63 @@ test("Admin can edit the same slip again and again: same No. every time, stock f
   await cancelSlip({ slipId: sis.id, reason: "x", by: "Admin" });
   expect(await stock(farmId, "diesel")).toBe(100);
   expect((await errorOf(() => correctSlip({ slipId: sis.id, lines: [{ index: 0, qty: 5 }], reason: "x", by: "Admin" })))?.id).toBe("err.alreadyClosed");
+});
+
+test("T16 Class: optional on every slip type, kept, filtered, on the stock card and in reports; wrong value refused", async () => {
+  const farmId = await testFarm({ diesel: 100, gloves: 50 });
+  const to = await testFarm();
+  const igp = await saveIGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "X" },
+    lines: [{ itemId: "drill", qtyChallan: 2, qtyReceived: 2, itemClass: "permanent" }, { itemId: "gloves", qtyChallan: 1, qtyReceived: 1 }],
+  });
+  expect((await getSlipById(igp.id)).lines.map((l) => l.itemClass)).toEqual(["permanent", undefined]);
+  expect((await errorOf(() =>
+    saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "X" }, lines: [{ itemId: "drill", qtyChallan: 1, qtyReceived: 1, itemClass: "old" }] }),
+  ))?.id).toBe("err.required");
+
+  // Item + class must match on the same line.
+  expect(await listSlips({ farmId, itemClass: "permanent" })).toHaveLength(1);
+  expect(await listSlips({ farmId, itemClass: "permanent", itemId: "gloves" })).toHaveLength(0);
+  expect(await listSlips({ farmId, itemClass: "temporary" })).toHaveLength(0);
+
+  // The same item on two lines with different classes: each movement keeps its own.
+  const sis = await saveSIS({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(),
+    lines: [{ itemId: "diesel", qty: 10, itemClass: "temporary" }, { itemId: "diesel", qty: 5, itemClass: "discarded" }, { itemId: "gloves", qty: 3 }],
+  });
+  await returnUnused({ sisId: sis.id, date: today(), by: "Test", idempotencyKey: key(), lines: [{ lineIndex: 0, qty: 4 }] });
+  expect((await getStockCard(farmId, "diesel")).map((m) => [m.qtyOut || -m.qtyIn, m.itemClass])).toEqual([[-100, undefined], [10, "temporary"], [5, "discarded"], [-4, "temporary"]]);
+
+  const used = async (itemClass?: "temporary" | "discarded") =>
+    (await getReport("consumption", { farmId, itemClass })).rows.map((r) => [r.item, r.class, r.used]);
+  expect(await used()).toEqual([["diesel", "temporary", 6], ["diesel", "discarded", 5], ["gloves", null, 3]]);
+  expect(await used("discarded")).toEqual([["diesel", "discarded", 5]]);
+  expect((await getReport("item-stock-card", { farmId, itemId: "diesel", itemClass: "discarded" })).rows).toHaveLength(1);
+
+  // Transfer: the receiver's gate pass has its own class per line.
+  const ogp = await saveOGP({
+    ...base(), farmId, idempotencyKey: key(), paperNo: key(), to: { kind: "farm", farmId: to },
+    lines: [{ itemId: "drill", qty: 1, itemClass: "permanent" }, { itemId: "gloves", qty: 9 }],
+  });
+  await receiveTransfer({ ...base(), farmId: to, idempotencyKey: key(), paperNo: key(), transferId: ogp.transferId, lines: [{ qtyReceived: 1, itemClass: "permanent" }, { qtyReceived: 9 }] });
+  expect((await getReport("transfers", { farmId, itemClass: "permanent" })).rows).toMatchObject([{ class: "permanent", sent: 1, received: 1 }]);
+  expect((await getReport("transfers", { farmId, itemClass: "discarded" })).rows).toHaveLength(0);
+});
+
+test("T16 Class: Admin edits only the class (stock unchanged, audit says so), clears it, adds a line with one; farm asks for one", async () => {
+  const farmId = await testFarm({ diesel: 100 });
+  const sis = await saveSIS({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), lines: [{ itemId: "diesel", qty: 10 }] });
+  const edit = (more: object) => correctSlip({ slipId: sis.id, lines: [], reason: "class", by: "Admin", ...more });
+  expect((await edit({ lines: [{ index: 0, qty: 10, itemClass: "permanent" }] })).lines[0].itemClass).toBe("permanent");
+  expect(await stock(farmId, "diesel")).toBe(90);
+  const entry = await db().auditEntry.findFirst({ where: { recordId: sis.id, action: "correct" } });
+  expect([entry?.old, entry?.new]).toEqual(["10", "10 (Permanent)"]);
+  expect((await edit({ lines: [{ index: 0, qty: 10, itemClass: null }] })).lines[0].itemClass).toBeUndefined();
+  expect((await errorOf(() => edit({ lines: [{ index: 0, qty: 10, itemClass: "old" }] })))?.id).toBe("err.required");
+
+  const igp = await saveIGP({ ...base(), farmId, idempotencyKey: key(), paperNo: key(), source: { kind: "supplier", ms: "X" }, lines: [{ itemId: "diesel", qtyChallan: 1, qtyReceived: 1 }] });
+  const request = await requestCorrection({ slipId: igp.id, itemId: "gloves", requestedQty: 2, itemClass: "temporary", reason: "missed", requestedBy: "Test" });
+  expect(request.itemClass).toBe("temporary");
+  const edited = await correctSlip({ slipId: igp.id, lines: [], add: [{ itemId: "gloves", qty: 2, itemClass: "temporary" }], reason: "missed", by: "Admin", requestId: request.id });
+  expect(edited.lines.map((l) => l.itemClass)).toEqual([undefined, "temporary"]);
 });

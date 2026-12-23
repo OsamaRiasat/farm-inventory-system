@@ -1,4 +1,4 @@
-import type { Farm, Slip } from "@/types/domain";
+import type { Farm, ItemClass, Slip } from "@/types/domain";
 
 /**
  * The number the farm knows the slip by: its paper slip number ("IGP-0123"), plus "-C1" on a correction.
@@ -14,6 +14,12 @@ export function slipNo(slip: Pick<Slip, "no" | "paperNo">) {
 export function slipItemIds(slip: Slip) {
   const ids = [...(slip.type === "SIS" ? slip.shedRows.map((r) => r.feedItemId) : []), ...slip.lines.map((l) => l.itemId)];
   return [...new Set(ids)];
+}
+
+/** The classes on a slip's lines (of one item, if given), without repeats (T16). */
+export function slipClasses(slip: Slip, itemId?: string): ItemClass[] {
+  const classes = slip.lines.flatMap((l) => (l.itemClass && (!itemId || l.itemId === itemId) ? [l.itemClass] : []));
+  return [...new Set(classes)];
 }
 
 /** Number of rows on the slip (SIS shed rows count too). */

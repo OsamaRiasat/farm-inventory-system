@@ -9,13 +9,14 @@ import { Bi } from "@/components/layout/bi";
 import { useCurrentFarm } from "@/components/layout/farm-gate";
 import { StatusChip } from "@/components/layout/status-chip";
 import { TypeChip } from "@/components/layout/type-chip";
+import { ClassNames, ClassSelect } from "@/components/slip/class-select";
 import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
 import { useFarms, useItemMap, useSlips } from "@/lib/api/queries";
 import { fmtDate } from "@/lib/dates";
 import { fmtQty, normalizeSearch } from "@/lib/format";
 import { t, tInline } from "@/lib/i18n";
-import { slipItemIds, slipLineCount, slipNo, slipSearchFields } from "@/lib/slips";
-import { SLIP_TYPES, type Item, type Slip, type SlipType } from "@/types/domain";
+import { slipClasses, slipItemIds, slipLineCount, slipNo, slipSearchFields } from "@/lib/slips";
+import { SLIP_TYPES, type Item, type ItemClass, type Slip, type SlipType } from "@/types/domain";
 
 const PAGE = 50;
 
@@ -56,6 +57,7 @@ export function MySlips({ initialQuery = "", initialDate = "" }: { initialQuery?
   const farms = useFarms().data ?? [];
   const [query, setQuery] = useState(initialQuery);
   const [type, setType] = useState<SlipType | "">("");
+  const [itemClass, setItemClass] = useState<ItemClass | "">("");
   const [date, setDate] = useState(initialDate);
   const [limit, setLimit] = useState(PAGE);
 
@@ -65,6 +67,7 @@ export function MySlips({ initialQuery = "", initialDate = "" }: { initialQuery?
   const filtered = (slips.data ?? []).filter((s) => {
     if (type && s.type !== type) return false;
     if (date && s.date !== date) return false;
+    if (itemClass && !slipClasses(s).includes(itemClass)) return false;
     if (!q) return true;
     if (normalizeSearch(`${s.no} ${s.paperNo}`).includes(q)) return true;
     if (textMatch(s)) return true;
@@ -115,6 +118,7 @@ export function MySlips({ initialQuery = "", initialDate = "" }: { initialQuery?
           onChange={(e) => setDate(e.target.value)}
           aria-label={tInline("slip.date")}
         />
+        <ClassSelect className="input min-h-10 w-auto" value={itemClass} empty="filter.allClasses" onChange={setItemClass} aria-label={tInline("line.class")} />
       </div>
 
       {slips.isError ? (
@@ -147,6 +151,11 @@ export function MySlips({ initialQuery = "", initialDate = "" }: { initialQuery?
                           </>
                         )}
                       </div>
+                      {slipClasses(s).length > 0 && (
+                        <div className="text-sm text-muted">
+                          <ClassNames classes={slipClasses(s)} />
+                        </div>
+                      )}
                       {text && (
                         <div className="truncate text-sm text-muted" dir="auto" data-match>
                           {text}

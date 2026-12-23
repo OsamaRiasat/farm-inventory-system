@@ -3,7 +3,7 @@
 import type { StockCardRow, StockMatrix, StockRow } from "@/lib/api/types";
 import { round3 } from "@/lib/slip-rules";
 import { slipNo } from "@/lib/slips";
-import { stockCard } from "@/lib/stock";
+import { movementClasses, stockCard } from "@/lib/stock";
 import { db } from "../db";
 import { toMovement } from "../mappers";
 import { balancesOf } from "../repo";
@@ -39,15 +39,30 @@ export async function getStockCard(farmId: string, itemId: string): Promise<Stoc
       })
     ).map((s) => [s.id, s]),
   );
-  const bagLines = await db().slipLine.findMany({ where: { slipId: { in: ids }, itemId, bags: { not: null } }, select: { slipId: true, bags: true } });
+  const [lines, returnLines] = await Promise.all([
+    db().slipLine.findMany({
+      where: { slipId: { in: [...ids, ...returns.map((r) => r.sisId)] }, itemId },
+      select: { slipId: true, index: true, qty: true, qtyReceived: true, bags: true, itemClass: true },
+      orderBy: { index: "asc" },
+    }),
+    db().sisReturnLine.findMany({ where: { returnId: { in: ids }, itemId }, select: { returnId: true, lineIndex: true }, orderBy: { index: "asc" } }),
+  ]);
   const bags = new Map<string, number>();
-  for (const l of bagLines) bags.set(l.slipId, (bags.get(l.slipId) ?? 0) + (l.bags ?? 0));
+  for (const l of lines) bags.set(l.slipId, (bags.get(l.slipId) ?? 0) + (l.bags ?? 0));
   const countNo = new Map(counts.map((c) => [c.id, c.no]));
-  return stockCard(movements, farmId, itemId).map((m): StockCardRow => {
+  const rows = stockCard(movements, farmId, itemId);
+  const classes = movementClasses(rows, (id) => {
+    const sisId = returnOf.get(id);
+    return sisId
+      ? returnLines.filter((r) => r.returnId === id).map((r) => lines.find((l) => l.slipId === sisId && l.index === r.lineIndex)?.itemClass ?? undefined)
+      : lines.filter((l) => l.slipId === id && (l.qtyReceived ?? l.qty)).map((l) => l.itemClass ?? undefined);
+  });
+  return rows.map((m): StockCardRow => {
+    const itemClass = classes.get(m.id);
     const sisId = returnOf.get(m.slipId);
     if (sisId) {
       const sis = slips.get(sisId)!;
-      return { ...m, ref: slipNo(sis), kind: "SIS", returnOf: sis.id };
+      return { ...m, ref: slipNo(sis), kind: "SIS", returnOf: sis.id, ...(itemClass ? { itemClass } : {}) };
     }
     const slip = slips.get(m.slipId);
     const count = slip ? undefined : countNo.get(m.slipId);
@@ -56,6 +71,7 @@ export async function getStockCard(farmId: string, itemId: string): Promise<Stoc
       ref: slip ? slipNo(slip) : (count ?? "Opening balance"),
       kind: slip?.type ?? (count ? "COUNT" : "OPENING"),
       ...(slip && !slip.correctionOf && bags.get(slip.id) ? { bags: bags.get(slip.id) } : {}),
+      ...(itemClass ? { itemClass } : {}),
     };
   });
 }

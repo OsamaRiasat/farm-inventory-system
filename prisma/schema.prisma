@@ -44,6 +44,13 @@ enum SlipType {
   DR
 }
 
+/// Class of an item on an IGP / OGP / SIS line (T16).
+enum ItemClass {
+  permanent
+  discarded
+  temporary
+}
+
 enum SlipStatus {
   saved
   corrected
@@ -230,6 +237,8 @@ model SlipLine {
   shedId      String?
   /// SIS: true = the line adds its qty to stock instead of issuing it (per-line "+ Add" toggle).
   addToStock  Boolean @default(false)
+  /// IGP / OGP / SIS: optional class (T16). Recorded only, stock is not split by it.
+  itemClass   ItemClass?
 
   @@id([slipId, index])
   @@index([itemId])
@@ -329,6 +338,8 @@ model CorrectionRequest {
   requestedQty Float?
   itemId       String?
   bags         Int?
+  /// add: the missed item's class, if the farm picked one (T16).
+  itemClass    ItemClass?
   /// Daily Report: the 7 counts the farm says are right ({ eggsReceived, hatchingEggs, … }).
   drCounts     Json?
   reason       String

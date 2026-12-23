@@ -1,4 +1,5 @@
 import { fmtQty } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { Farm, SISReturn, Slip } from "@/types/domain";
 
 // Pure slip rules shared by the server services (src/server/services) — no data access here.
@@ -36,10 +37,13 @@ export function slipDeltas(slip: Slip): { itemId: string; delta: number }[] {
   }
 }
 
-/** "85, +6": the line quantities, for the audit log's before / after (an SIS line that adds to stock gets a "+"). */
+/** "85 (Permanent), +6": the line quantities (and class, T16), for the audit log's before / after (an SIS line that adds to stock gets a "+"). */
 export function lineSummary(slip: Slip) {
   return slip.lines
-    .map((l) => ("qtyReceived" in l ? fmtQty(l.qtyReceived) : `${"addToStock" in l && l.addToStock ? "+" : ""}${fmtQty(l.qty)}`))
+    .map((l) => {
+      const qty = "qtyReceived" in l ? fmtQty(l.qtyReceived) : `${"addToStock" in l && l.addToStock ? "+" : ""}${fmtQty(l.qty)}`;
+      return l.itemClass ? `${qty} (${t(`class.${l.itemClass}`).en})` : qty;
+    })
     .join(", ");
 }
 

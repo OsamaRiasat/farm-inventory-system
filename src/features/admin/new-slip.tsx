@@ -129,7 +129,7 @@ export function AdminNewSlip({ type }: { type: NewSlipType }) {
 
   const Form = forms[type];
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className={type === "igp" || type === "ogp" || type === "sis" ? "mx-auto max-w-7xl" : "mx-auto max-w-5xl"}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-strong bg-surface-2 px-4 py-2">
         <span className="flex flex-wrap items-center gap-x-3">
           <Bi id="admin.enteringFor" className="text-sm text-muted" />

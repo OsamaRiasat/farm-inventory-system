@@ -9,6 +9,7 @@ import { useAdminFarm } from "@/components/layout/admin-farm-filter";
 import { Bi } from "@/components/layout/bi";
 import { StatusChip, type Status } from "@/components/layout/status-chip";
 import { TypeChip } from "@/components/layout/type-chip";
+import { ClassNames, classNamesEn } from "@/components/slip/class-select";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { FilterBar, type Filters } from "@/components/ui/filter-bar";
 import { LineChart } from "@/components/ui/line-chart";
@@ -19,26 +20,28 @@ import { addDays, fmtDate, fmtStamp, today } from "@/lib/dates";
 import { addTableSheet, downloadXlsx, groupByCategory, type XlsxCell, type XlsxColumn, type XlsxRow } from "@/lib/export";
 import { fmtQty } from "@/lib/format";
 import { t, tInline, type MsgId } from "@/lib/i18n";
-import type { SlipType } from "@/types/domain";
+import type { ItemClass, SlipType } from "@/types/domain";
 import { REPORTS } from "./report-list";
 
 
 /** Which filters each report uses (the farm always comes from the top bar). */
-const FIELDS: Record<ReportType, ("dates" | "item" | "type" | "category")[]> = {
+const FIELDS: Record<ReportType, ("dates" | "item" | "type" | "category" | "class")[]> = {
   "stock-on-hand": ["category", "item"],
-  "item-stock-card": ["item", "dates"],
-  consumption: ["dates", "category", "item"],
+  "item-stock-card": ["item", "class", "dates"],
+  consumption: ["dates", "category", "item", "class"],
   "feed-mortality": ["dates"],
-  "gate-register": ["dates", "type", "item"],
-  transfers: ["dates"],
-  "out-for-repair": ["dates", "item"],
+  "gate-register": ["dates", "type", "item", "class"],
+  transfers: ["dates", "class"],
+  "out-for-repair": ["dates", "item", "class"],
   corrections: ["dates"],
   "daily-reports": ["dates"],
 };
 
+const classesOf = (v: string | number) => String(v).split(",") as ItemClass[];
+
 /** Excel column width per cell kind. */
 const WIDTH: Record<ReportColumn["kind"], number> = {
-  text: 22, qty: 13, date: 12, stamp: 18, slip: 22, type: 7, status: 12, action: 18, farm: 12, item: 32, unit: 8,
+  text: 22, qty: 13, date: 12, stamp: 18, slip: 22, type: 7, status: 12, action: 18, farm: 12, item: 32, unit: 8, class: 14,
 };
 
 /** A7 — one page per report: same filter bar, a table, Print / PDF and Excel (.xlsx). */
@@ -80,6 +83,8 @@ export function Reports({ type }: { type: ReportType }) {
         return items.get(String(v))?.name ?? v;
       case "unit":
         return t(`unit.${v}` as MsgId).en;
+      case "class":
+        return <ClassNames classes={classesOf(v)} />;
       default:
         return <span dir="auto">{v}</span>;
     }
@@ -106,6 +111,8 @@ export function Reports({ type }: { type: ReportType }) {
         return items.get(String(v))?.name ?? String(v);
       case "unit":
         return t(`unit.${v}` as MsgId).en;
+      case "class":
+        return classNamesEn(classesOf(v));
       default:
         return String(v);
     }
@@ -126,7 +133,7 @@ export function Reports({ type }: { type: ReportType }) {
       rows.push({ total: cols.map((c, i) => (data.totals?.[c.key] !== undefined ? excelCell(c, data.totals) : i === 0 ? "Total" : "")) });
     }
     const columns: XlsxColumn[] = cols.map((c) => ({ header: t(c.label).en, width: WIDTH[c.kind], kind: c.kind === "qty" ? "qty" : "text" }));
-    const filtersText = [filters.category, filters.itemId && items.get(filters.itemId)?.name, filters.type].filter(Boolean).join(" · ");
+    const filtersText = [filters.category, filters.itemId && items.get(filters.itemId)?.name, filters.itemClass && classNamesEn([filters.itemClass]), filters.type].filter(Boolean).join(" · ");
     void downloadXlsx([title, farmName, filtersText, filters.from && usesDates ? `${filters.from} to ${filters.to ?? today()}` : today()].filter(Boolean).join(" "), (wb) =>
       addTableSheet(wb, title, {
         title: [title, [farmName, range, filtersText].filter(Boolean).join(" · ")],

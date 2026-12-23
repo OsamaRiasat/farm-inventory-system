@@ -1,5 +1,8 @@
 // Whole tasks across screens: save for real, transfers between farms, corrections, stock count, admin.
 import { expect, test, type Page } from "@playwright/test";
+import { today } from "@/lib/dates";
+import { saveIGP } from "@/server/services/slips";
+import { testFarm, unique } from "./db";
 import { fillPaperNo, signIn, userPage } from "./helpers";
 
 /** Quantity on the item's stock card (F9) at the signed-in farm. */
@@ -48,6 +51,7 @@ test("SIS: no Feed & Mortality, Ledger Folio typed, summary sheet, Confirm with 
   await pickItem(page, "diesel");
   await page.keyboard.type("5");
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // Class, left blank
   await page.keyboard.type("17");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Generator");
@@ -344,4 +348,30 @@ test("return unused: farm brings back diesel by keyboard, SIS shows Used, stock 
   await expect(admin.locator("[data-return]")).toContainText("Typed on the wrong slip");
   await expect(admin.locator('[data-used="0"]')).toHaveCount(0);
   expect(await stockOf(farm, "diesel")).toBe(before - 10);
+});
+
+test("Admin: sets a line's Class in Edit slip; All slips and Gate register show it and filter by it", async ({ page }) => {
+  await signIn(page, { role: "admin" });
+  const farmId = await testFarm();
+  const { no } = await saveIGP({
+    farmId, date: today(), time: "12:00", preparedBy: "Test", idempotencyKey: unique(), paperNo: unique("IGP"),
+    source: { kind: "supplier", ms: "X" }, lines: [{ itemId: "drill", qtyChallan: 1, qtyReceived: 1 }],
+  });
+  await page.goto(`/admin/slips/${no}`);
+  await page.getByRole("button", { name: /Edit slip/ }).click();
+  await page.getByLabel("1. Class").selectOption("discarded");
+  await page.locator("form", { has: page.getByRole("button", { name: /Save changes/ }) }).getByLabel(/Reason/).fill("Beyond repair");
+  await page.getByRole("button", { name: /Save changes/ }).click();
+  await expect(page.getByText(`Changes saved to ${no}`)).toBeVisible();
+  await expect(page.locator(".print-frame tbody tr").first()).toContainText("Discarded");
+
+  await page.goto("/admin/slips");
+  await page.getByLabel(/^Class/).selectOption("discarded");
+  await expect(page.getByRole("row", { name: new RegExp(no) })).toContainText("Discarded");
+  await page.getByLabel(/^Class/).selectOption("permanent");
+  await expect(page.getByRole("row", { name: new RegExp(no) })).toHaveCount(0);
+
+  await page.goto("/admin/reports/gate-register");
+  await page.getByLabel(/^Class/).selectOption("discarded");
+  await expect(page.getByRole("row", { name: new RegExp(no) })).toContainText("Discarded");
 });

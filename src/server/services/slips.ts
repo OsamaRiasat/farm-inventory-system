@@ -263,6 +263,7 @@ export async function receiveTransfer(input: unknown, opts: SaveOpts = {}): Prom
         qtyReceived: v.lines[i].qtyReceived,
         weightKg: v.lines[i].weightKg,
         bags: rules.item(s.itemId)?.isFeed ? v.lines[i].bags : undefined,
+        itemClass: v.lines[i].itemClass,
       })),
       remarks: v.remarks || undefined,
     };
@@ -295,7 +296,8 @@ export async function listSlips(f: SlipFilters = {}): Promise<Slip[]> {
   if (f.to) and.push({ date: { lte: f.to } });
   const no = f.no?.trim();
   if (no) and.push({ OR: [{ no: { contains: no, mode: "insensitive" } }, { paperNo: { contains: no, mode: "insensitive" } }] });
-  if (f.itemId) {
+  if (f.itemClass) and.push({ lines: { some: { itemClass: f.itemClass, ...(f.itemId ? { itemId: f.itemId } : {}) } } });
+  else if (f.itemId) {
     and.push({
       OR: [{ lines: { some: { itemId: f.itemId } } }, { shedRows: { array_contains: [{ feedItemId: f.itemId }] } }],
     });

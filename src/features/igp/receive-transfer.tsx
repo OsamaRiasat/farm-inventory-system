@@ -19,9 +19,10 @@ import { num, opt } from "../form-data";
 const cols: LineCol[] = [
   { key: "item", label: "line.item", kind: "item", width: "minmax(9rem, 2fr)", readOnly: true },
   { key: "unit", label: "line.unit", kind: "unit", width: "4.5rem" },
-  { key: "qtyChallan", label: "line.qtyChallan", kind: "qty", width: "minmax(6.5rem, 1fr)", readOnly: true },
-  { key: "qtyReceived", label: "line.qtyReceived", kind: "qty", width: "minmax(6.5rem, 1fr)", required: true },
+  { key: "qtyChallan", label: "line.qtyChallan", kind: "qty", width: "minmax(8rem, 1.2fr)", readOnly: true },
+  { key: "qtyReceived", label: "line.qtyReceived", kind: "qty", width: "minmax(8rem, 1.2fr)", required: true },
   { key: "bags", label: "line.bags", kind: "bags", width: "minmax(5rem, 0.6fr)" },
+  { key: "class", label: "line.class", kind: "class", width: "7.5rem" },
   { key: "weight", label: "line.weight", kind: "weight", width: "minmax(7rem, 0.8fr)" },
 ];
 
@@ -59,7 +60,7 @@ export function ReceiveTransfer({ transferId }: { transferId: string }) {
     input: {
       ...base,
       transferId: transfer.id,
-      lines: lines.map(([, r]) => ({ qtyReceived: num(r.qtyReceived), weightKg: num(r.weight), bags: num(r.bags) })),
+      lines: lines.map(([, r]) => ({ qtyReceived: num(r.qtyReceived), weightKg: num(r.weight), bags: num(r.bags), itemClass: opt(r.class) })),
       remarks: opt(fields.remarks),
     },
     lineRows: lines.map(([row]) => row),
@@ -85,7 +86,7 @@ export function ReceiveTransfer({ transferId }: { transferId: string }) {
         rules={{ shortfall: true, maxSent: true }}
         initial={ogp.lines.map((l) => ({
           itemId: l.itemId,
-          values: { qtyChallan: fmtQty(l.qty), ...(l.bags ? { bags: String(l.bags) } : {}) },
+          values: { qtyChallan: fmtQty(l.qty), ...(l.bags ? { bags: String(l.bags) } : {}), ...(l.itemClass ? { class: l.itemClass } : {}) },
         }))}
       />
       <RemarksField />

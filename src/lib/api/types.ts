@@ -1,5 +1,5 @@
 import type { MsgId } from "@/lib/i18n";
-import type { DrCounts, Movement, OGP, IGP, Slip, SlipStatus, SlipType, Transfer, Unit } from "@/types/domain";
+import type { DrCounts, ItemClass, Movement, OGP, IGP, Slip, SlipStatus, SlipType, Transfer, Unit } from "@/types/domain";
 
 // API-only shapes (filters, results). Domain shapes live in src/types/domain.ts.
 
@@ -17,6 +17,8 @@ export type SlipFilters = {
   from?: string; // ISO date, inclusive
   to?: string; // ISO date, inclusive
   itemId?: string;
+  /** Slips with a line of this class (with itemId: that item's line has this class). */
+  itemClass?: ItemClass;
   /** Part of a slip number (system or paper), any case. */
   no?: string;
 };
@@ -39,6 +41,8 @@ export type StockCardRow = Movement & {
   returnOf?: string;
   /** Feed: bags on the slip's lines for this item (client #26). Not on correction rows (those move the difference). */
   bags?: number;
+  /** Class on the slip's line (T16); a return shows its SIS line's class. */
+  itemClass?: ItemClass;
 };
 
 export type TransferView = { transfer: Transfer; ogp: OGP; igp?: IGP };
@@ -84,6 +88,8 @@ export type CorrectionLine = {
   weightKg?: number | null;
   ledgerFolio?: string;
   purpose?: string;
+  /** T16: null clears it. */
+  itemClass?: ItemClass | null;
 };
 
 export type CorrectionInput = {
@@ -93,7 +99,7 @@ export type CorrectionInput = {
   /** T11: header fields (No., date, time, Bilty, Truck…, Remarks). */
   header?: SlipHeaderEdit;
   /** T09: missed items added as new lines (IGP: Qty As Per Challan = Qty Received = qty). Not on a Daily Report. */
-  add?: { itemId: string; qty: number; bags?: number }[];
+  add?: { itemId: string; qty: number; bags?: number; itemClass?: ItemClass }[];
   /** T10: line indexes taken off the slip. Not on a Daily Report, a received transfer's IGP, or an SIS with returns. */
   remove?: number[];
   /** T09: Daily Report only — the right counts; its Eggs / Hatching Eggs lines are worked out again. */
@@ -115,6 +121,7 @@ export type CorrectionRequestInput = {
   requestedQty?: number;
   itemId?: string;
   bags?: number;
+  itemClass?: ItemClass;
   counts?: DrCounts;
   reason: string;
   requestedBy: string;
@@ -136,8 +143,8 @@ export type ReportType =
 
 export type ReportFilters = SlipFilters & { category?: string };
 
-/** How a report cell is shown: a number, a date, a slip link, a type / status chip, a farm name … */
-export type ReportCellKind = "text" | "qty" | "date" | "stamp" | "slip" | "type" | "status" | "action" | "farm" | "item" | "unit";
+/** How a report cell (class: one or more ItemClass ids, comma-separated) is shown: a number, a date, a slip link, a type / status chip, a farm name … */
+export type ReportCellKind = "text" | "qty" | "date" | "stamp" | "slip" | "type" | "status" | "action" | "farm" | "item" | "unit" | "class";
 
 export type ReportColumn = { key: string; label: MsgId; kind: ReportCellKind };
 export type ReportRow = Record<string, string | number | null>;

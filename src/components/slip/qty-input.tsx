@@ -10,7 +10,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> &
   /** Unit shown inside the field, fixed. */
   suffix?: string;
   invalid?: boolean;
-  /** Hide the unit from 768px up, where the line table has its own Unit column. */
+  /** Hide the unit in the slip lines' table layout (`table:`), which has its own Unit column. */
   suffixPhoneOnly?: boolean;
 };
 
@@ -27,7 +27,7 @@ export function QtyInput({ value, onChange, suffix, invalid, suffixPhoneOnly, cl
         className={clsx(
           "input input-num",
           suffix && "input-has-suffix",
-          suffix && suffixPhoneOnly && "md:pr-2",
+          suffix && suffixPhoneOnly && "table:pr-2",
           invalid && "border-2 border-danger",
           className,
         )}
@@ -39,7 +39,7 @@ export function QtyInput({ value, onChange, suffix, invalid, suffixPhoneOnly, cl
           if (n !== null) onChange(fmtQty(n));
         }}
       />
-      {suffix && <span className={clsx("input-suffix", suffixPhoneOnly && "md:hidden")}>{suffix}</span>}
+      {suffix && <span className={clsx("input-suffix", suffixPhoneOnly && "table:hidden")}>{suffix}</span>}
     </div>
   );
 }

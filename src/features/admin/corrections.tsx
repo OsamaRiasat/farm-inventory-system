@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { useAdminFarm } from "@/components/layout/admin-farm-filter";
 import { Bi } from "@/components/layout/bi";
+import { ClassNames } from "@/components/slip/class-select";
 import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
 import { lineQty } from "@/features/slip-detail/util";
 import { api, ApiError } from "@/lib/api";
@@ -119,6 +120,11 @@ export function Corrections() {
                             <Bi id="detail.addItem" inline />
                           </span>
                           <div>{items.get(r.itemId ?? "")?.name}</div>
+                          {r.itemClass && (
+                            <div className="text-xs text-muted">
+                              <ClassNames classes={[r.itemClass]} />
+                            </div>
+                          )}
                         </>
                       )}
                       {r.kind === "dr" && <Bi id="corr.drCounts" inline />}

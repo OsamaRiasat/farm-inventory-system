@@ -9,6 +9,7 @@ import { useItemMap, useStock } from "@/lib/api/queries";
 import { fmtQty, parseQty } from "@/lib/format";
 import { t, tInline, type MsgId } from "@/lib/i18n";
 import type { Item } from "@/types/domain";
+import { ClassSelect } from "./class-select";
 import { ItemPicker } from "./item-picker";
 import { rowErrors, useSlipErrors } from "./slip-errors";
 import { QtyInput } from "./qty-input";
@@ -18,7 +19,7 @@ export type LineCol = {
   key: string;
   label: MsgId;
   /** "dir" (SIS): "− Issue" / "+ Add" toggle per line; its value is "in" when the line adds to stock. */
-  kind: "item" | "unit" | "qty" | "weight" | "text" | "folio" | "bags" | "dir";
+  kind: "item" | "unit" | "qty" | "weight" | "text" | "folio" | "bags" | "class" | "dir";
   /** Grid track on tablet/desktop, e.g. "2fr" or "6rem". */
   width: string;
   required?: boolean;
@@ -49,7 +50,7 @@ type Props = {
   allowRequest?: boolean;
 };
 
-const EDITABLE = new Set<LineCol["kind"]>(["item", "qty", "weight", "text", "folio", "bags"]);
+const EDITABLE = new Set<LineCol["kind"]>(["item", "qty", "weight", "text", "folio", "bags", "class"]);
 
 /** Bags only exist on feed lines (client #26): elsewhere the cell is empty and skipped by Enter. */
 function hasField(c: LineCol, item: Item | null) {
@@ -57,7 +58,7 @@ function hasField(c: LineCol, item: Item | null) {
 }
 
 /**
- * C3 slip lines: card per line on phone, table row from 768px (wide quantity columns need the room).
+ * C3 slip lines: card per line on phone, table row on a wide screen (`table:` in globals.css: the number columns need the room).
  * Keys: Enter on a line's last field adds a line; Enter in an empty new line jumps to Save;
  * Alt+N adds, Alt+Backspace removes.
  */
@@ -144,8 +145,8 @@ export function SlipLines({ cols, title = "line.items", initial, fixed, showStoc
         )}
       </div>
 
-      <div style={{ "--line-cols": gridCols } as CSSProperties}>
-        <div className="hidden gap-2 border-b border-line px-2 pb-2 text-xs text-muted md:grid md:[grid-template-columns:var(--line-cols)]">
+      <div data-lines={area} style={{ "--line-cols": gridCols } as CSSProperties}>
+        <div className="hidden gap-2 border-b border-line px-2 pb-2 text-xs text-muted table:grid table:[grid-template-columns:var(--line-cols)]">
           <Bi id="line.srNo" />
           {cols.map((c) => (
             <span key={c.key} className={clsx("flex gap-1", (c.kind === "qty" || c.kind === "weight" || c.kind === "bags") && "justify-end")}>
@@ -159,7 +160,7 @@ export function SlipLines({ cols, title = "line.items", initial, fixed, showStoc
           ))}
         </div>
 
-        <ol className="flex flex-col gap-3 md:gap-0">
+        <ol className="flex flex-col gap-3 table:gap-0">
           {rows.map((row, index) => {
             const item = items.get(row.itemId) ?? null;
             // Same item on several lines: the stock rule counts them together, like the save does ("+ Add" lines don't use stock).
@@ -184,12 +185,12 @@ export function SlipLines({ cols, title = "line.items", initial, fixed, showStoc
                 data-row={`${uid}-${row.id}`}
                 onKeyDown={(e) => onRowKeyDown(e, index)}
                 className={clsx(
-                  "relative grid grid-cols-2 items-end gap-x-3 gap-y-2 rounded-lg border border-line p-3",
-                  "md:items-start md:gap-2 md:rounded-none md:border-0 md:border-b md:px-2 md:[grid-template-columns:var(--line-cols)]",
+                  "relative grid grid-cols-2 items-end sm:grid-cols-4 gap-x-3 gap-y-2 rounded-lg border border-line p-3",
+                  "table:items-start table:gap-2 table:rounded-none table:border-0 table:border-b table:px-2 table:[grid-template-columns:var(--line-cols)]",
                   check.warn && "bg-warning-bg",
                 )}
               >
-                <div className="num col-span-2 font-semibold md:col-span-1 md:pt-3">{index + 1}</div>
+                <div className="num col-span-full font-semibold table:col-span-1 table:pt-3">{index + 1}</div>
                 {cols.map((c) => (
                   <Cell
                     key={c.key}
@@ -216,7 +217,7 @@ export function SlipLines({ cols, title = "line.items", initial, fixed, showStoc
                     title={tInline("line.remove")}
                     disabled={rows.length === 1}
                     onClick={() => removeLine(index)}
-                    className="absolute top-1 right-1 flex size-10 items-center justify-center rounded-lg text-muted hover:bg-surface-2 disabled:opacity-30 md:static md:mt-1"
+                    className="absolute top-1 right-1 flex size-10 items-center justify-center rounded-lg text-muted hover:bg-surface-2 disabled:opacity-30 table:static table:mt-1"
                   >
                     <X size={20} aria-hidden />
                   </button>
@@ -273,7 +274,7 @@ function Cell({
   name: string;
   labelId: string;
   isLast: boolean;
-  /** The table shows the unit in its own column from 768px up, so the qty box needn't repeat it. */
+  /** The table shows the unit in its own column in the table layout, so the qty box needn't repeat it. */
   hasUnitCol: boolean;
   invalid: boolean;
   farmId: string;
@@ -283,7 +284,7 @@ function Cell({
   onValue: (value: string) => void;
 }) {
   const phoneLabel = (
-    <span id={labelId} className="mb-1 block text-sm font-medium md:hidden">
+    <span id={labelId} className="mb-1 block text-sm font-medium table:hidden">
       <Bi id={col.label} />
     </span>
   );
@@ -316,10 +317,10 @@ function Cell({
     }
     case "item":
       return (
-        <div className="col-span-2 md:col-span-1">
+        <div className="col-span-2 table:col-span-1">
           {phoneLabel}
           {col.readOnly ? (
-            <div className="md:pt-3" aria-labelledby={labelId}>
+            <div className="table:pt-3" aria-labelledby={labelId}>
               <div className="font-medium">{item?.name}</div>
               <div lang="ur" dir="rtl" className="text-left text-sm text-muted">
                 {item?.nameUr}
@@ -332,7 +333,7 @@ function Cell({
         </div>
       );
     case "unit":
-      return <div className="hidden pt-3 md:block">{item ? <Bi id={`unit.${item.unit}`} /> : "—"}</div>;
+      return <div className="hidden pt-3 table:block">{item ? <Bi id={`unit.${item.unit}`} /> : "—"}</div>;
     case "folio":
       // The page in the farm storekeeper's own ledger.
       return (
@@ -373,7 +374,7 @@ function Cell({
       );
     case "bags":
       // Feed only: a whole number of bags next to the KG. Other items: an empty cell (no gap on the phone card).
-      if (!item?.isFeed) return <div className="hidden md:block" />;
+      if (!item?.isFeed) return <div className="hidden table:block" />;
       return (
         <div>
           {phoneLabel}
@@ -393,6 +394,14 @@ function Cell({
           />
         </div>
       );
+    case "class":
+      // Optional (T16). Keyboard: ↑ / ↓ or a letter (P, D, T) picks, Enter moves on.
+      return (
+        <div>
+          {phoneLabel}
+          <ClassSelect name={name} value={value} onChange={onValue} aria-labelledby={labelId} {...lastProps} />
+        </div>
+      );
     case "weight":
       return (
         <div>
@@ -402,7 +411,7 @@ function Cell({
       );
     case "text":
       return (
-        <div className="col-span-2 md:col-span-1">
+        <div className="col-span-2 table:col-span-1">
           {phoneLabel}
           <input
             type="text"
