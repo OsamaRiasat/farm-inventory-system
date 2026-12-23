@@ -46,7 +46,7 @@ test("OGP saved → stays on a blank OGP (client #29); Back goes Home, and Home 
   await pickItem(page, "chips");
   await page.keyboard.type("1");
   await page.keyboard.press("Control+s");
-  await expect(page.locator('[role="status"]')).toContainText("OGP-9123");
+  await expect(page.locator('[role="status"]').filter({ hasText: "OGP-9123" })).toBeVisible();
   await expect(page).toHaveURL(/\/farm\/ogp\/new$/);
   await expect(page.locator('input[name="paperNo"]')).toHaveValue("");
   await expect(page.locator('select[name="toFarm"]')).toHaveValue("");

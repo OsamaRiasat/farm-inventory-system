@@ -12,6 +12,7 @@ export const keys = {
   farms: ["farms"] as const,
   items: ["items"] as const,
   suppliers: ["suppliers"] as const,
+  categories: ["categories"] as const,
   stock: (farmId?: string) => ["stock", farmId] as const,
   waiting: (farmId?: string) => ["waiting", farmId] as const,
   slips: (filters: SlipFilters) => ["slips", filters] as const,
@@ -54,6 +55,11 @@ export function useItemSearch() {
 
 export function useSuppliers() {
   return useQuery({ queryKey: keys.suppliers, queryFn: api.listSuppliers, staleTime: REFERENCE_STALE });
+}
+
+/** Every item category, also ones with no items yet (T17). For picking a category; filters use the items' own. */
+export function useCategories() {
+  return useQuery({ queryKey: keys.categories, queryFn: api.listCategories, staleTime: REFERENCE_STALE });
 }
 
 const toStockMap = (rows: StockRow[]) => new Map(rows.map((r) => [r.itemId, r.qty]));

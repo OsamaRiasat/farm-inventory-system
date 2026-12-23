@@ -258,6 +258,7 @@ export interface AuditEntry {
     | "reject_item"
     | "setup"
     | "delete_item"
+    | "add_category"
     | "add_user"
     | "edit_user"
     | "set_password"

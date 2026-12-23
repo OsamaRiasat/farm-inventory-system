@@ -127,6 +127,12 @@ model Item {
   active   Boolean  @default(true)
 }
 
+/// Categories the Admin created (T17). The full list is these plus the categories items already use.
+/// lower(name) is unique too (index in the migration).
+model ItemCategory {
+  name String @id
+}
+
 model User {
   id           String    @id
   name         String

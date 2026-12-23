@@ -25,6 +25,29 @@ export async function listItems(): Promise<Item[]> {
   return (await db().item.findMany({ orderBy: { number: "asc" } })).map(toItem);
 }
 
+/** Categories the Admin created plus the ones items use (an item can bring its own). */
+async function categoryNames(tx: Tx | ReturnType<typeof db>): Promise<string[]> {
+  const [created, used] = await Promise.all([
+    tx.itemCategory.findMany(),
+    tx.item.findMany({ select: { category: true }, distinct: ["category"] }),
+  ]);
+  return [...new Set([...created.map((c) => c.name), ...used.map((i) => i.category)])].sort();
+}
+
+export const listCategories = () => categoryNames(db());
+
+/** Adds an empty category (T17). "feed" and "Feed" are the same one. Returns the saved name. */
+export function addCategory(input: { name: string; by: string }): Promise<string> {
+  return inTx(async (tx) => {
+    const name = input.name.trim().replace(/\s+/g, " ");
+    if (!name) throw new ApiError("err.required");
+    if ((await categoryNames(tx)).some((c) => c.toLowerCase() === name.toLowerCase())) throw new ApiError("err.duplicateName");
+    await tx.itemCategory.create({ data: { name } });
+    await audit(tx, { user: input.by, action: "add_category", recordId: name, recordNo: name, new: name });
+    return name;
+  }).catch(duplicateNameError);
+}
+
 export async function listSuppliers() {
   return (await db().supplier.findMany()).map((s) => s.name).sort();
 }

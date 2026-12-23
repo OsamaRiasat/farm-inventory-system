@@ -9,11 +9,12 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { LoadError, SkeletonRows } from "@/components/ui/skeleton";
 import { filterItems } from "@/features/farm/farm-stock";
 import { api, ApiError } from "@/lib/api";
-import { useApiMutation, useFarms, useItemRequests, useItems } from "@/lib/api/queries";
+import { useApiMutation, useCategories, useFarms, useItemRequests, useItems } from "@/lib/api/queries";
 import { fmtStamp } from "@/lib/dates";
 import { t, tInline, type MsgId } from "@/lib/i18n";
 import { UNITS, type Item, type ItemRequest, type Unit } from "@/types/domain";
-import { useOnHide } from "@/lib/on-hide";
+import { ResetOnHide, useOnHide } from "@/lib/on-hide";
+import { CategoriesSetup } from "./categories-setup";
 
 type Draft = Omit<Item, "id" | "number" | "aliases"> & { id?: string; aliases: string; requestId?: string };
 
@@ -35,15 +36,18 @@ const fromRequest = (r: ItemRequest): Draft => ({
 
 /**
  * A9 — the item list (name, Urdu name, aliases, category, unit, active). An edit drawer opens on the right.
+ * "Categories" (?show=categories) lists the categories and adds new ones (T17).
  * "Requested" (?show=requested, the dashboard tile) lists farms' new-item requests to approve or reject (client #30).
  */
 export function ItemsSetup() {
   const items = useItems();
+  const allCategories = useCategories().data;
   const requests = useItemRequests({ status: "pending" });
   const farms = useFarms().data ?? [];
   const router = useRouter();
   const pathname = usePathname();
-  const showRequested = useSearchParams().get("show") === "requested";
+  const show = useSearchParams().get("show");
+  const tab = show === "requested" || show === "categories" ? show : "items";
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -139,20 +143,28 @@ export function ItemsSetup() {
         </button>
       </div>
       <div role="tablist" className="flex gap-2">
-        {([false, true] as const).map((requested) => (
+        {(["items", "categories", "requested"] as const).map((id) => (
           <button
-            key={String(requested)}
+            key={id}
             type="button"
             role="tab"
-            aria-selected={showRequested === requested}
-            className={clsx("btn min-h-10", showRequested === requested && "btn-primary", requested && pending.length > 0 && showRequested !== requested && "border-warning bg-warning-bg")}
-            onClick={() => router.replace(requested ? `${pathname}?show=requested` : pathname)}
+            aria-selected={tab === id}
+            className={clsx("btn min-h-10", tab === id && "btn-primary", id === "requested" && pending.length > 0 && tab !== id && "border-warning bg-warning-bg")}
+            onClick={() => router.replace(id === "items" ? pathname : `${pathname}?show=${id}`)}
           >
-            {requested ? <Bi id="items.showRequested" values={{ n: String(pending.length) }} inline /> : <Bi id="items.showItems" inline />}
+            {id === "requested" ? (
+              <Bi id="items.showRequested" values={{ n: String(pending.length) }} inline />
+            ) : (
+              <Bi id={id === "categories" ? "cat.tab" : "items.showItems"} inline />
+            )}
           </button>
         ))}
       </div>
-      {showRequested ? (
+      {tab === "categories" ? (
+        <ResetOnHide>
+          <CategoriesSetup />
+        </ResetOnHide>
+      ) : tab === "requested" ? (
         requests.isError ? (
           <LoadError onRetry={() => requests.refetch()} />
         ) : !requests.data ? (
@@ -221,7 +233,7 @@ export function ItemsSetup() {
         <ItemDrawer
           key={draft.requestId ?? draft.id ?? "new"}
           initial={draft}
-          categories={categories}
+          categories={allCategories ?? categories}
           onClose={() => setDraft(null)}
           onDeleted={(r) => {
             onDeleted(r);

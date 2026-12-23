@@ -521,5 +521,10 @@
   "err.removeLastLine": "پرچی پر کم از کم ایک لائن ضروری ہے — پوری پرچی منسوخ کریں",
   "detail.slipDetails": "پرچی کی تفصیل",
   "detail.ms": "میسرز",
-  "detail.source": "کہاں سے"
+  "detail.source": "کہاں سے",
+  "cat.tab": "اقسام",
+  "cat.new": "نئی قسم",
+  "cat.add": "قسم شامل کریں",
+  "cat.added": "{name} شامل ہو گئی۔ اب آئٹم کے لیے چُنی جا سکتی ہے۔",
+  "audit.add_category": "قسم شامل کی گئی"
 }

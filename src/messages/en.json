@@ -521,5 +521,10 @@
   "err.removeLastLine": "A slip needs at least one line — cancel the slip instead",
   "detail.slipDetails": "Slip details",
   "detail.ms": "M/s",
-  "detail.source": "From"
+  "detail.source": "From",
+  "cat.tab": "Categories",
+  "cat.new": "New category",
+  "cat.add": "Add category",
+  "cat.added": "{name} added. You can now choose it for items.",
+  "audit.add_category": "Category added"
 }

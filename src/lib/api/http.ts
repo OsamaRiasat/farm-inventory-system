@@ -83,6 +83,9 @@ export const httpApi = {
   listItems: () => get<Item[]>("/items"),
   searchItems: (q: string) => get<Item[]>(`/items/search${qs({ q })}`),
   listSuppliers: () => get<string[]>("/suppliers"),
+  /** Item categories: created by the Admin or used by an item. */
+  listCategories: () => get<string[]>("/categories"),
+  addCategory: (input: { name: string }) => post<string>("/categories", input),
   listUsers: () => get<User[]>("/users"),
 
   // ── stock ──

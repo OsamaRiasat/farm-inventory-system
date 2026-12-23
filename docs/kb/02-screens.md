@@ -26,7 +26,7 @@
 | A6 | Correction requests | `/admin/corrections` | Admin | Approve (→ correct flow) / Reject | P2 |
 | A7 | Reports | `/admin/reports/[type]` | Admin | The 8 reports | P2 |
 | A8 | Farms | `/admin/setup/farms` | Admin | Edit/deactivate (sheds hidden for now — not handled separately) | P2 |
-| A9 | Items | `/admin/setup/items` | Admin | Name, Urdu, aliases, category, unit; **Requested** tab (`?show=requested`) — farms' new-item requests: open one → edit → Approve and add / Reject with a reason | P2 |
+| A9 | Items | `/admin/setup/items` | Admin | Name, Urdu, aliases, category, unit; **Categories** tab (`?show=categories`, T17) — add a category, items per category; **Requested** tab (`?show=requested`) — farms' new-item requests: open one → edit → Approve and add / Reject with a reason | P2 |
 | A10 | Users | `/admin/setup/users` | Admin | List; Add user, edit (name, username, phone, role, farm, active), Set new password | P2 |
 | A11 | Audit log | `/admin/audit` | Admin | Who, what, when, old → new, reason | P2 |
 | A12 | New slip for a farm | `/admin/slips/new/igp` · `ogp` · `sis` · `dr` · `count` | Admin | F2 / F4 / F5 / F10 entered by the admin from a farm's paper slip | — |

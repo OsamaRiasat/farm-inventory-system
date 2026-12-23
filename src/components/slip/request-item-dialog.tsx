@@ -1,11 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Bi } from "@/components/layout/bi";
 import { api, ApiError } from "@/lib/api";
-import { useApiMutation, useItems } from "@/lib/api/queries";
+import { useApiMutation, useCategories } from "@/lib/api/queries";
 import { tInline, type MsgId } from "@/lib/i18n";
 import { focusNext } from "@/lib/keyboard/focus";
 import { UNITS, type ItemRequest, type Unit } from "@/types/domain";
@@ -26,10 +26,9 @@ export function RequestItemDialog({
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const items = useItems();
   const send = useApiMutation(api.requestItem);
   const [error, setError] = useState<MsgId | null>(null);
-  const categories = useMemo(() => [...new Set((items.data ?? []).map((i) => i.category))].sort(), [items.data]);
+  const categories = useCategories().data ?? [];
 
   // React's autoFocus does nothing in a <dialog> opened later: focus after showModal().
   useEffect(() => {
