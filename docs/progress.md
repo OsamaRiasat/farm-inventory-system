@@ -150,7 +150,7 @@ Update this file at the end of each work session: what's done, what's next, deci
   - Migration `20261223000000_item_class` — applied on Neon, live 23 Dec 2026 (5610d2b).
 
 - 2026-12-23 — **T17 Admin creates item categories** (developer). Items → Categories tab; new table `ItemCategory`; offered in the item form and the farms' item request. Plan `docs/plans/T17-categories.md`.
-  - Migration `20261223000001_item_category` — **run `prisma migrate deploy` on Neon before pushing**.
+  - Migration `20261223000001_item_category` — applied on Neon, live 23 Dec 2026 (201b85c).
 
 ## Next
 - [ ] Client to confirm item units, Urdu names, duplicates / spelling variants, Discard & Scrap (open questions in `07`) — #26 / #28 in `client-issues.md`

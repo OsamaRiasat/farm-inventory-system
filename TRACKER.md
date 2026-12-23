@@ -73,7 +73,7 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 | T14 | High | deployed | s-t14-pw | 2026-12-15 17:33 | 549a681 | pass 12-15 17:33 | Simple number passwords on production (+ wrong-password lockout) | docs/plans/T14-simple-passwords.md | — |
 | T15 | High | deployed | s-t15-swap | 2026-12-15 17:33 | 549a681 | pass 12-15 17:33 | Swap AW-04 and AW-05 data on production | docs/plans/T15-swap-aw04-aw05-data.md | — |
 | T16 | High | deployed | s-t16-class | 2026-12-23 14:43 | 5610d2b | — | Class (Permanent / Discarded / Temporary) on IGP / OGP / SIS lines + wider number boxes | docs/plans/T16-item-class.md | — |
-| T17 | Normal | worked | s-t17-cat | 2026-12-23 15:40 | — | — | Admin creates item categories (Items → Categories tab) | docs/plans/T17-categories.md | — |
+| T17 | Normal | deployed | s-t17-cat | 2026-12-23 16:10 | 201b85c | — | Admin creates item categories (Items → Categories tab) | docs/plans/T17-categories.md | — |
 
 **Overlap to watch**
 - T02 and T03 both add a Prisma migration. Whoever lands second rebases and gives theirs the later timestamp folder name.
@@ -199,3 +199,5 @@ Batch 1 — developer's list of 28 Nov 2026. Decisions in each plan doc.
 - 2026-12-23 15:36 · T17 · added as pending (Normal) · Admin creates item categories (Items → Categories tab)
 - 2026-12-23 15:36 · T17 · pending → working · by s-t17-cat
 - 2026-12-23 15:40 · T17 · working → worked · by s-t17-cat · Categories tab; every one of 166 tests passed on the final build (two halves + rerun of OGP / phone after a test-selector fix; other failures were Chrome not launching). Not committed; Neon migration 20261223000001_item_category first
+- 2026-12-23 16:10 · T17 · worked → committed · by s-t17-cat · commit 201b85c
+- 2026-12-23 16:10 · T17 · committed → deployed · by s-t17-cat · migrate deploy on Neon ok, then pushed; Vercel production Ready; /api/categories answers 401 without a session. Live signed-in check not done
